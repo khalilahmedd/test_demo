@@ -107,7 +107,13 @@ BEGIN
  LOOP
   EXECUTE format('ALTER TABLE %I.%I ENABLE ROW LEVEL SECURITY',r.schema_name,r.table_name);
   EXECUTE format('ALTER TABLE %I.%I FORCE ROW LEVEL SECURITY',r.schema_name,r.table_name);
-  EXECUTE format('CREATE POLICY tenant_isolation ON %I.%I USING (organization_id = NULLIF(current_setting(''aegis.organization_id'',true),'''')::uuid) WITH CHECK (organization_id = NULLIF(current_setting(''aegis.organization_id'',true),'''')::uuid)',r.schema_name,r.table_name);
+  IF NOT EXISTS (
+     SELECT 1 FROM pg_policies
+     WHERE schemaname = r.schema_name AND tablename = r.table_name
+       AND policyname = 'tenant_isolation'
+  ) THEN
+   EXECUTE format('CREATE POLICY tenant_isolation ON %I.%I USING (organization_id = NULLIF(current_setting(''aegis.organization_id'',true),'''')::uuid) WITH CHECK (organization_id = NULLIF(current_setting(''aegis.organization_id'',true),'''')::uuid)',r.schema_name,r.table_name);
+  END IF;
  END LOOP;
 END $$;
 INSERT INTO platform.schema_migrations(version)
