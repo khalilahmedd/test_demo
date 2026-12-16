@@ -30,7 +30,7 @@ LOCK_SECONDS = 900
 _failed_attempts = 0
 _locked_until = 0.0
 
-app = FastAPI(title="AEGIS/SEC Core API", version="0.2.0", docs_url=None, redoc_url=None, openapi_url=None)
+app = FastAPI(title="KALIL/SEC Core API", version="0.2.0", docs_url=None, redoc_url=None, openapi_url=None)
 
 
 class CreateProject(BaseModel):
@@ -167,6 +167,11 @@ def list_projects(ctx: tuple[str, str] = Depends(tenant_context)):
 @app.post("/v1/projects", status_code=status.HTTP_201_CREATED)
 def create_project(payload: CreateProject, ctx: tuple[str, str] = Depends(tenant_context)):
     org_id, sub = ctx
+    name = " ".join(payload.name.split())
+    if not name:
+        raise HTTPException(status_code=422, detail="Project name is required")
+    if len(name) > 200:
+        raise HTTPException(status_code=422, detail="Project name is too long")
     with scoped_connection(org_id) as conn:
         with conn.cursor() as cur:
             cur.execute("""
@@ -181,16 +186,77 @@ def create_project(payload: CreateProject, ctx: tuple[str, str] = Depends(tenant
             owner = cur.fetchone()
             if not owner:
                 raise HTTPException(status_code=403, detail="Insufficient permissions")
+            # Serialize project creation per tenant, preventing concurrent
+            # requests from inserting the same normalized project name.
+            cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s), hashtext(%s))",
+                        ("aegis-project-name", org_id))
+            cur.execute("""
+                SELECT id FROM assessment.projects
+                WHERE organization_id=%s AND lower(regexp_replace(btrim(name),'[[:space:]]+',' ','g'))=lower(%s)
+                LIMIT 1
+            """, (org_id, name))
+            if cur.fetchone():
+                raise HTTPException(status_code=409, detail="A project with this name already exists")
             cur.execute("""
                 INSERT INTO assessment.projects(organization_id,name,owner_user_id)
                 VALUES (%s,%s,%s) RETURNING id::text
-            """, (org_id, payload.name, owner[0]))
+            """, (org_id, name, owner[0]))
             new_id = cur.fetchone()[0]
             cur.execute("""
                 INSERT INTO audit.events(organization_id,actor_subject,event_type,resource_reference)
                 VALUES (%s,%s,'project.created',%s)
             """, (org_id, sub, new_id))
             return {"id": new_id, "status": "draft"}
+
+
+@app.delete("/v1/projects/{project_id}")
+def delete_project(project_id: uuid.UUID, ctx: tuple[str, str] = Depends(tenant_context)):
+    org_id, sub = ctx
+    with scoped_connection(org_id) as conn:
+        with conn.cursor() as cur:
+            # Destructive actions are reserved for organization administrators.
+            cur.execute("""
+                SELECT EXISTS(
+                    SELECT 1 FROM identity.users u
+                    JOIN identity.role_assignments r
+                      ON r.organization_id=u.organization_id AND r.user_id=u.id
+                    WHERE u.organization_id=%s AND u.external_subject=%s
+                      AND u.status='active' AND r.role_key='org_admin'
+                )
+            """, (org_id, sub))
+            if not cur.fetchone()[0]:
+                raise HTTPException(status_code=403, detail="Only organization admins can delete projects")
+            # Lock the specific project to prevent concurrent delete/create races.
+            cur.execute("""
+                SELECT name FROM assessment.projects
+                WHERE organization_id=%s AND id=%s FOR UPDATE
+            """, (org_id, project_id))
+            project = cur.fetchone()
+            if not project:
+                raise HTTPException(status_code=404, detail="Project not found")
+            cur.execute("""
+                SELECT EXISTS(
+                    SELECT 1 FROM assessment.applications
+                    WHERE organization_id=%s AND project_id=%s
+                )
+            """, (org_id, project_id))
+            if cur.fetchone()[0]:
+                raise HTTPException(status_code=409, detail="Cannot delete a project with registered applications")
+            # Keep the audited deletion transactional. Any other FK references
+            # are deliberately protected by PostgreSQL and prevent deletion.
+            try:
+                cur.execute("""
+                    DELETE FROM assessment.projects
+                    WHERE organization_id=%s AND id=%s
+                    RETURNING id
+                """, (org_id, project_id))
+            except psycopg.errors.ForeignKeyViolation:
+                raise HTTPException(status_code=409, detail="Project is referenced by other records and cannot be deleted")
+            cur.execute("""
+                INSERT INTO audit.events(organization_id,actor_subject,event_type,resource_reference)
+                VALUES (%s,%s,'project.deleted',%s)
+            """, (org_id, sub, str(project_id)))
+            return {"deleted": True, "id": str(project_id)}
 
 
 # STAGE 09 ADVANCED PORTAL — PostgreSQL-backed inventory.
