@@ -32,6 +32,16 @@ echo "Rebuilding API code from locally cached Python image..."
 chmod +x "$TMP/update-session-offline.sh"
 "$TMP/update-session-offline.sh"
 
+# Stage07 helper reuses a fixed local image tag. 'set image' may be a no-op
+# when the Deployment already references that tag, leaving an old Pod running.
+# Force a new Pod after the updated image has been imported into Worker02.
+echo "Forcing Core API Pod recreation to load the freshly imported local image..."
+kubectl -n "$NS" rollout restart deployment/aegis-core
+kubectl -n "$NS" rollout status deployment/aegis-core --timeout=300s
+echo "Confirming Core API Pod is running updated Stage09 source..."
+kubectl -n "$NS" exec deployment/aegis-core -- \
+  python -c "import inspect, app; assert '/v1/portal/overview' in {r.path for r in app.app.routes}, 'Old API source still running'"
+
 echo "Checking API route registration before frontend switch..."
 kubectl -n "$NS" exec deployment/aegis-core -- \
   python -c "from app import app; required={'/v1/portal/overview','/v1/applications','/v1/inventory','/v1/knowledge/sources'}; existing={r.path for r in app.routes}; assert required.issubset(existing), required-existing; print('Advanced API routes loaded')"
