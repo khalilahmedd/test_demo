@@ -245,11 +245,15 @@ def delete_project(project_id: uuid.UUID, ctx: tuple[str, str] = Depends(tenant_
             # Keep the audited deletion transactional. Any other FK references
             # are deliberately protected by PostgreSQL and prevent deletion.
             try:
-                cur.execute("""
-                    DELETE FROM assessment.projects
-                    WHERE organization_id=%s AND id=%s
-                    RETURNING id
-                """, (org_id, project_id))
+                # Nested transaction creates a savepoint so a foreign-key
+                # violation can be converted to 409 without aborting the
+                # surrounding tenant-scoped transaction.
+                with conn.transaction():
+                    cur.execute("""
+                        DELETE FROM assessment.projects
+                        WHERE organization_id=%s AND id=%s
+                        RETURNING id
+                    """, (org_id, project_id))
             except psycopg.errors.ForeignKeyViolation:
                 raise HTTPException(status_code=409, detail="Project is referenced by other records and cannot be deleted")
             cur.execute("""
