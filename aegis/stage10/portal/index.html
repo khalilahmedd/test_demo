@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark" />
+  <title>Private AI Security Assessment Platform</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="sidebar-brand"><span class="logo-shield" aria-hidden="true">◈</span><div><strong>KALIL<span class="brand-accent">/SEC</span></strong><small>SECURITY INTELLIGENCE</small></div></div>
+      <div class="sidebar-overline">WORKSPACE</div>
+      <nav id="nav" aria-label="Main navigation"></nav>
+      <div class="sidebar-bottom">
+        <div class="privacy-card"><span class="privacy-symbol">●</span><div><strong>Private environment</strong><span>No cloud inference · Offline first</span></div></div>
+        <div class="user-card"><div class="user-avatar">SO</div><div><strong>Security Operator</strong><span>Internal workspace</span></div><span class="user-dots">•••</span></div>
+      </div>
+    </aside>
+    <div class="workspace">
+      <header class="topbar">
+        <div class="crumb">WORKSPACE <span>/</span> <strong id="page-crumb">Dashboard</strong></div>
+        <div class="top-actions">
+          <span class="chip chip-green"><span class="dot"></span> Private deployment</span>
+          <span class="chip"><span class="chip-symbol">⬡</span> RKE2 · PostgreSQL</span>
+          <span class="chip chip-dim" id="clock-tag">Private deployment</span>
+          <button type="button" class="top-plus" data-action="new-assessment" title="New assessment" aria-label="New assessment">+</button>
+        </div>
+          <button type="button" id="signout" class="top-plus" title="Sign out" aria-label="Sign out">⇥</button>
+      </header>
+      <main id="main-content" class="page" aria-live="polite">
+        <div class="loading-state"><div class="loader"></div><p>Loading security workspace…</p></div>
+      </main>
+      <footer class="footer"><span>KALIL/SEC · Private Security Assessment Portal · PostgreSQL integration</span><span id="footer-status">No external services connected</span></footer>
+    </div>
+  </div>
+  <div id="modal-layer" class="modal-layer hidden" role="presentation"></div>
+  <div id="toast" class="toast hidden" role="status"></div>
+<div id="login-gate" class="login-gate"><form id="kalil-login" class="login-panel">
+<div class="eyebrow">PRIVATE SECURITY WORKSPACE</div><h1>KALIL<span class="brand-accent">/SEC</span></h1>
+<p>Sign in with your authorized lab account.</p>
+<label for="login-user">Username</label><input id="login-user" name="username" maxlength="128" required autocomplete="username">
+<label for="login-pass">Password</label><input id="login-pass" name="password" type="password" required autocomplete="current-password">
+<p class="login-error" id="login-error" role="alert"></p><button class="btn primary" type="submit">Sign in</button>
+</form></div>
+</body>
+</html>
