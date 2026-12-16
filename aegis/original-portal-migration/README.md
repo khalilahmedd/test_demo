@@ -25,3 +25,20 @@ The self-contained preview bundle is available from the current ChatGPT conversa
 6. Switch the existing Ingress root path only after confirming parity, preserving /v1 API and TLS.
 
 No public exposure of original SQLite preview and no deletion of working Stage 07 resources until cutover.
+
+
+## Session persistence patch (December 16)
+- Stage 06 Core API source on this branch now issues a Secure, HttpOnly, SameSite=Strict `__Host-kalisec_session` cookie (30-minute lifetime) at login.
+- `GET /v1/auth/session` validates the cookie and returns the logged-in username.
+- `POST /v1/auth/logout` clears the cookie.
+- Stage 07 frontend restores authentication on refresh with the session endpoint, without localStorage/sessionStorage.
+- `aegis/stage07/update-session.sh` rebuilds the backend on Worker 02 and restarts Stage 07's web deployment.
+- This fixes the refresh logout bug for Stage 07, not for the original v0.4 preview, which uses a separate Basic Auth mechanism.
+
+## Publishing the recovered source
+**The original v0.4 source ZIP is not yet hosted in this GitHub branch.** It is available as the generated `AEGIS_SEC_Original_Portal_Migration_Preview.zip` attachment from the chat. Extract it on a Git-authenticated workstation and run its `publish-to-github.sh`. That script commits `aegis/original-portal/` and `aegis/original-preview/` to this branch without changing main.
+
+After publication, `deploy-preview-from-github.sh` deploys the original v0.4 portal as an internal-only preview on Worker 02, without modifying the public Ingress.
+
+## Cutover gate
+Do not point the public Ingress at the original preview's SQLite-based service: its ephemeral data would be lost on Pod replacement, it uses independent Basic authentication, and it does not enforce the Stage 05 PostgreSQL tenant model. First migrate its /api endpoints to PostgreSQL/RLS, replace Basic auth with the Stage 06 identity service, and test history, imports, findings and reports. Keep a rollback manifest of the current Stage 07 Ingress.
