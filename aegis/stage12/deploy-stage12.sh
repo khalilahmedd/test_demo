@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# KALIL/SEC Stage 11: original v0.2 frontend + PostgreSQL compatibility API.
+# KALIL/SEC Stage 12: authenticated PostgreSQL testing, findings, reports + original v0.2 UI.
 # Execute on Master01 in extracted package directory; no SQLite and no Docker Hub.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -31,6 +31,9 @@ if [[ "$OLD_IMAGE" != "localhost/aegis/core:stage11-delete-fix-v2" ]]; then
  echo "Expected deployed Stage11 image, found: $OLD_IMAGE. Review before upgrading." >&2; exit 1
 fi
 test -s portal/index.html && test -s portal/styles.css && test -s portal/app.js && test -s compat.py && test -s workflow.py && test -s V003__findings.sql
+echo "Performing Python syntax checks before touching PostgreSQL..."
+python3 -m py_compile compat.py workflow.py
+if command -v node >/dev/null 2>&1; then node --check portal/app.js; fi
 if kubectl -n "$NS" get pod "$BUILDER" >/dev/null 2>&1; then
  echo "Pod $BUILDER already exists; inspect/delete it manually before running." >&2; exit 1
 fi
