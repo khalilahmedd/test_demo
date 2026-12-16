@@ -53,22 +53,31 @@ def install(app):
                 operations = cur.fetchone()[0]
                 cur.execute('SELECT count(*) FROM assessment.test_cases')
                 tests = cur.fetchone()[0]
-                cur.execute("SELECT count(*) FROM assessment.findings WHERE status NOT IN ('Fixed','False Positive')")
+                cur.execute("SELECT count(*) FROM assessment.findings")
                 findings = cur.fetchone()[0]
                 cur.execute("SELECT count(*) FROM assessment.findings WHERE status='Retest Pending'")
                 retests = cur.fetchone()[0]
                 cur.execute("SELECT count(*) FROM assessment.test_cases WHERE result='Needs Confirmation'")
                 pending = cur.fetchone()[0]
+                cur.execute("SELECT count(*) FROM assessment.findings WHERE status='Needs Confirmation'")
+                pending += cur.fetchone()[0]
                 cur.execute('SELECT count(*) FROM knowledge.sources')
                 sources = cur.fetchone()[0]
                 cur.execute('SELECT count(*) FROM knowledge.sources WHERE last_success_at IS NOT NULL')
                 imported = cur.fetchone()[0]
+                cur.execute("""SELECT f.id::text,f.title,p.name,f.category,f.severity,f.status
+                    FROM assessment.findings f JOIN assessment.projects p
+                    ON p.organization_id=f.organization_id AND p.id=f.project_id
+                    WHERE f.organization_id=%s
+                    ORDER BY f.updated_at DESC LIMIT 10""",(org,))
+                recent_findings=[{'id':f[0],'title':f[1],'assessment_name':f[2],
+                     'category':f[3],'severity':f[4],'status':f[5]} for f in cur.fetchall()]
         return {
             'counts': {'assessments': projects, 'operations':operations,
                        'findings':findings,'needs_confirmation':pending,
                        'sources_ready':imported,'sources_total':max(sources,len(SOURCES)),
                        'retests':retests,'tests':tests},
-            'recent_findings':[], 'assessments':[], 'activity':[],
+            'recent_findings':recent_findings, 'assessments':[], 'activity':[],
             'ai':{'model':'No model configured','status':'Not connected','mode':'Offline-first'},
             'burp':{'status':'Integration not connected','mode':'No direct traffic collection'},
         }
