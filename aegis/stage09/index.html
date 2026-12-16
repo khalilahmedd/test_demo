@@ -81,8 +81,8 @@ if(active==="Assessments"){
   root.append(gridStats([["Projects",projects.length,"▤"]]));
   const p=panel("Assessment projects");
   addForm(p,[{key:"name",label:"Assessment / project name",max:200}],v=>{
-    const name=v.name.trim().replace(/\\s+/g," ");
-    if(projects.some(p=>p.name.trim().replace(/\\s+/g," ").toLocaleLowerCase()===name.toLocaleLowerCase())){
+    const name=v.name.trim().replace(/\s+/g," ");
+    if(projects.some(p=>p.name.trim().replace(/\s+/g," ").toLocaleLowerCase()===name.toLocaleLowerCase())){
       throw Error("A project with this name already exists");
     }
     return api("/v1/projects",{method:"POST",body:JSON.stringify({name})});
