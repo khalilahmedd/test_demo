@@ -206,6 +206,12 @@ def install(app):
                 r=cur.fetchone()
                 if not r: raise HTTPException(404,'Assessment not found')
                 application_id=r[4]
+                cur.execute("""SELECT id::text,name,surface,environment,target_reference
+                    FROM assessment.applications
+                    WHERE organization_id=%s AND project_id=%s
+                    ORDER BY created_at""",(org,assessment_id))
+                applications=[{'id':a[0],'name':a[1],'surface':a[2],
+                               'environment':a[3],'target':a[4]} for a in cur.fetchall()]
                 operations=[];tests=[];passive=[]
                 if application_id:
                     cur.execute('''SELECT id::text,method,path,operation_name,imported_from,surface
@@ -232,7 +238,7 @@ def install(app):
                  'created_at':r[3].isoformat(),'updated_at':r[3].isoformat(),
                  'surface':r[5] or 'unassigned','environment':r[6] or '',
                  'target':r[7] or 'Target not registered'},
-                'operations':operations,'tests':tests,'findings':[],
+                'applications':applications,'operations':operations,'tests':tests,'findings':[],
                 'passive_observations':passive}
 
     @app.delete('/api/assessments/{assessment_id}')
@@ -257,7 +263,8 @@ def install(app):
                                     (org,application_ids))
                         if cur.fetchone()[0]:
                             raise HTTPException(409,'Assessment contains security inventory or evidence and cannot be deleted')
-                # No cascade: only delete empty application shells and the project.
+                # No cascade: only empty application shells are removed with the
+                # assessment. Any test, evidence or inventory blocks deletion.
                 try:
                     with conn.transaction():
                         cur.execute('DELETE FROM assessment.applications WHERE project_id=%s AND organization_id=%s',(assessment_id,org))
