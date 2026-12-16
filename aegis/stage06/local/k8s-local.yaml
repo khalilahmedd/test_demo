@@ -31,6 +31,10 @@ spec:
         runAsGroup: 999
         seccompProfile:
           type: RuntimeDefault
+      volumes:
+        - name: pg-ca
+          configMap:
+            name: aegis-pg-ca
       containers:
         - name: core
           image: localhost/aegis/core:stage06-local
@@ -59,6 +63,10 @@ spec:
                 configMapKeyRef:
                   name: aegis-core-config
                   key: OIDC_JWKS_URL
+          volumeMounts:
+            - name: pg-ca
+              mountPath: /etc/aegis/pg
+              readOnly: true
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
