@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# KALIL/SEC Stage 12: authenticated PostgreSQL testing, findings, reports + original v0.2 UI.
+# KALIL/SEC Stage 13: deterministic Python API/web scenario planning + original portal.
 # Execute on Master01 in extracted package directory; no SQLite and no Docker Hub.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -27,8 +27,8 @@ kubectl -n "$NS" get ingress aegis-core -o yaml > "$BK/ingress.yaml"
 OLD_IMAGE=$(kubectl -n "$NS" get deploy aegis-core -o jsonpath='{.spec.template.spec.containers[?(@.name=="core")].image}')
 cat > "$BK/previous-image" <<< "$OLD_IMAGE"
 echo "Checking Stage13 source files..."
-if [[ "$OLD_IMAGE" != "localhost/aegis/core:stage11-delete-fix-v2" ]]; then
- echo "Expected deployed Stage11 image, found: $OLD_IMAGE. Review before upgrading." >&2; exit 1
+if [[ "$OLD_IMAGE" != "localhost/aegis/core:stage12-assessment-workflow-v1" ]]; then
+ echo "Expected deployed Stage12 image, found: $OLD_IMAGE. Review before upgrading." >&2; exit 1
 fi
 test -s portal/index.html && test -s portal/styles.css && test -s portal/app.js && test -s compat.py && test -s workflow.py && test -s V004__candidate_plans.sql && test -s api_planner.py && test -s kalil_planner.py
 echo "Performing Python syntax checks before touching PostgreSQL..."
