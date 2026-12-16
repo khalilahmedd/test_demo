@@ -211,23 +211,23 @@ def install(app):
                     WHERE p.id=%s AND p.organization_id=%s''',(assessment_id,org))
                 r=cur.fetchone()
                 if not r: raise HTTPException(404,'Assessment not found')
-                application_id=r[4]
                 cur.execute("""SELECT id::text,name,surface,environment,target_reference
                     FROM assessment.applications
                     WHERE organization_id=%s AND project_id=%s
                     ORDER BY created_at""",(org,assessment_id))
                 applications=[{'id':a[0],'name':a[1],'surface':a[2],
                                'environment':a[3],'target':a[4]} for a in cur.fetchall()]
+                application_ids=[uuid.UUID(x['id']) for x in applications]
                 operations=[];tests=[];passive=[]
-                if application_id:
+                if application_ids:
                     cur.execute('''SELECT id::text,method,path,operation_name,imported_from,surface
-                        FROM assessment.operations WHERE organization_id=%s AND application_id=%s
-                        ORDER BY created_at DESC LIMIT 300''',(org,application_id))
+                        FROM assessment.operations WHERE organization_id=%s AND application_id=ANY(%s)
+                        ORDER BY created_at DESC LIMIT 300''',(org,application_ids))
                     operations=[{'id':o[0],'method':o[1],'path':o[2],'name':o[3],
                                  'source':o[4],'surface':o[5]} for o in cur.fetchall()]
                     cur.execute('''SELECT id::text,operation_id::text,title,category,priority,result,
                         rationale,expected,observed,provenance FROM assessment.test_cases
-                        WHERE organization_id=%s AND application_id=%s ORDER BY created_at DESC LIMIT 500''',(org,application_id))
+                        WHERE organization_id=%s AND application_id=ANY(%s) ORDER BY created_at DESC LIMIT 500''',(org,application_ids))
                     tests=[{'id':t[0],'operation_id':t[1],'title':t[2], 'category':t[3],
                             'priority':t[4], 'status':t[5], 'rationale':t[6],
                             'expected':t[7], 'observed':t[8], 'source':t[9]}
@@ -235,7 +235,7 @@ def install(app):
                     cur.execute('''SELECT id::text,kind,technology,version,title,severity,
                         validation_state,confidence,evidence_reference,advisory_ids
                         FROM assessment.passive_observations
-                        WHERE organization_id=%s AND application_id=%s ORDER BY created_at DESC LIMIT 200''',(org,application_id))
+                        WHERE organization_id=%s AND application_id=ANY(%s) ORDER BY created_at DESC LIMIT 200''',(org,application_ids))
                     passive=[{'id':o[0],'kind':o[1],'technology':o[2],'version':o[3],
                               'title':o[4],'severity':o[5],'status':o[6],'confidence':o[7],
                               'source':'Imported evidence','evidence':o[8] or '',
