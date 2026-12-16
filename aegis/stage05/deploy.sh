@@ -13,5 +13,10 @@ kubectl -n "$NAMESPACE" create configmap aegis-db-migration-v001 \
 
 sed "s/name: kalisec-db-app-auth/name: $DB_AUTH_SECRET/g" migration-job.yaml | kubectl apply -f -
 
-kubectl -n "$NAMESPACE" wait --for=condition=complete "job/$JOB_NAME" --timeout=180s
+if ! kubectl -n "$NAMESPACE" wait --for=condition=complete "job/$JOB_NAME" --timeout=300s; then
+  echo "Migration did not complete. Latest pod state and logs:"
+  kubectl -n "$NAMESPACE" get pods -l "job-name=$JOB_NAME" -o wide || true
+  kubectl -n "$NAMESPACE" logs "job/$JOB_NAME" --all-containers=true --tail=100 || true
+  exit 1
+fi
 kubectl -n "$NAMESPACE" logs "job/$JOB_NAME"
