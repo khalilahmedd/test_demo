@@ -226,11 +226,11 @@ def install(app):
                 application_ids=[uuid.UUID(x['id']) for x in applications]
                 operations=[];tests=[];passive=[]
                 if application_ids:
-                    cur.execute('''SELECT id::text,method,path,operation_name,imported_from,surface
+                    cur.execute('''SELECT id::text,method,path,operation_name,imported_from,surface,application_id::text
                         FROM assessment.operations WHERE organization_id=%s AND application_id=ANY(%s)
                         ORDER BY created_at DESC LIMIT 300''',(org,application_ids))
                     operations=[{'id':o[0],'method':o[1],'path':o[2],'name':o[3],
-                                 'source':o[4],'surface':o[5]} for o in cur.fetchall()]
+                                 'source':o[4],'surface':o[5],'application_id':o[6]} for o in cur.fetchall()]
                     cur.execute('''SELECT id::text,operation_id::text,title,category,priority,result,
                         rationale,expected,observed,provenance FROM assessment.test_cases
                         WHERE organization_id=%s AND application_id=ANY(%s) ORDER BY created_at DESC LIMIT 500''',(org,application_ids))
