@@ -1,0 +1,57 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: aegis-db-migrate-v001
+  namespace: kalisec-data
+  labels:
+    app.kubernetes.io/name: aegis-db-migration
+spec:
+  backoffLimit: 1
+  ttlSecondsAfterFinished: 86400
+  template:
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: migrate
+          image: postgres:18
+          imagePullPolicy: IfNotPresent
+          command: ["psql"]
+          args: ["-X", "-v", "ON_ERROR_STOP=1", "-1", "-f", "/migrations/V001__foundation.sql"]
+          env:
+            - name: PGHOST
+              value: kalisec-pg-rw.kalisec-data.svc.cluster.local
+            - name: PGPORT
+              value: "5432"
+            - name: PGDATABASE
+              value: kalisec
+            - name: PGSSLMODE
+              value: require
+            - name: PGUSER
+              valueFrom:
+                secretKeyRef:
+                  name: kalisec-db-app-auth
+                  key: username
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: kalisec-db-app-auth
+                  key: password
+          volumeMounts:
+            - name: migrations
+              mountPath: /migrations
+              readOnly: true
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+      volumes:
+        - name: migrations
+          configMap:
+            name: aegis-db-migration-v001
