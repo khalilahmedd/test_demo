@@ -311,6 +311,7 @@ def install(app):
 class ImportDocument(BaseModel):
     filename: str = Field(min_length=1,max_length=180)
     content: str = Field(min_length=1,max_length=2_000_000)
+    application_id: uuid.UUID | None = None
 
 
 def parse_inventory(filename:str,content:str):
@@ -390,10 +391,16 @@ def install_import(app):
             require_portal_role(conn,org,sub,write=True)
             with conn.cursor() as cur:
                 cur.execute('''SELECT id FROM assessment.applications
-                    WHERE organization_id=%s AND project_id=%s ORDER BY created_at LIMIT 1''',(org,assessment_id))
-                row=cur.fetchone()
-                if not row:raise HTTPException(404,'Register the assessment application before importing inventory')
-                aid=row[0]
+                    WHERE organization_id=%s AND project_id=%s
+                      AND (%s::uuid IS NULL OR id=%s::uuid)
+                    ORDER BY created_at LIMIT 2''',
+                    (org,assessment_id,body.application_id,body.application_id))
+                apps=cur.fetchall()
+                if not apps:
+                    raise HTTPException(404,'Register or select an application under this assessment before importing')
+                if len(apps)>1:
+                    raise HTTPException(422,'Select the specific application for this import')
+                aid=apps[0][0]
                 added=0
                 for method,path,name,surface in ops:
                     # Preserve the originating surface of the assessment, even
