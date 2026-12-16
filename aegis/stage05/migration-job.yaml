@@ -11,6 +11,16 @@ spec:
   template:
     spec:
       restartPolicy: Never
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: kubernetes.io/hostname
+                    operator: In
+                    values:
+                      - lts-worker-02.ad.ashalholding.com
+                      - lts-worker-03.ad.ashalholding.com
       automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
