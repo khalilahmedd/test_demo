@@ -191,3 +191,167 @@ def create_project(payload: CreateProject, ctx: tuple[str, str] = Depends(tenant
                 VALUES (%s,%s,'project.created',%s)
             """, (org_id, sub, new_id))
             return {"id": new_id, "status": "draft"}
+
+
+# STAGE 09 ADVANCED PORTAL — PostgreSQL-backed inventory.
+# Each request is authenticated, role-authorized and tenant-scoped by RLS.
+from typing import Literal
+from psycopg.errors import ForeignKeyViolation
+
+class CreateApplication(BaseModel):
+    project_id: uuid.UUID
+    name: str = Field(min_length=1, max_length=200)
+    surface: Literal["web", "rest", "soap"]
+    environment: str = Field(default="UAT", min_length=1, max_length=40)
+    target_reference: str = Field(min_length=1, max_length=512)
+
+class CreateOperation(BaseModel):
+    application_id: uuid.UUID
+    method: str = Field(min_length=1, max_length=32)
+    path: str = Field(min_length=1, max_length=1024)
+    operation_name: str = Field(min_length=1, max_length=200)
+
+def require_portal_role(conn, org_id: str, subject: str, write: bool = False):
+    allowed = ("org_admin", "assessor") if write else ("org_admin", "assessor", "viewer")
+    with conn.cursor() as cur:
+        cur.execute("""
+            SELECT EXISTS(
+                SELECT 1 FROM identity.users u JOIN identity.role_assignments ra
+                  ON ra.organization_id = u.organization_id AND ra.user_id = u.id
+                WHERE u.organization_id=%s AND u.external_subject=%s
+                  AND u.status='active' AND ra.role_key = ANY(%s)
+            )
+        """, (org_id, subject, list(allowed)))
+        if not cur.fetchone()[0]:
+            raise HTTPException(status_code=403, detail="Insufficient permissions")
+
+def portal_audit(cur, org_id: str, subject: str, event: str, ref: str):
+    cur.execute("""
+        INSERT INTO audit.events(organization_id,actor_subject,event_type,resource_reference)
+        VALUES (%s,%s,%s,%s)
+    """, (org_id,subject,event,ref))
+
+@app.get("/v1/portal/overview")
+def portal_overview(ctx: tuple[str,str] = Depends(tenant_context)):
+    org_id, subject = ctx
+    with scoped_connection(org_id) as conn:
+        require_portal_role(conn,org_id,subject)
+        with conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM assessment.projects")
+            projects = cur.fetchone()[0]
+            cur.execute("SELECT count(*) FROM assessment.applications")
+            applications = cur.fetchone()[0]
+            cur.execute("SELECT surface, count(*) FROM assessment.applications GROUP BY surface")
+            surfaces = dict(cur.fetchall())
+            cur.execute("SELECT count(*) FROM assessment.operations")
+            operations = cur.fetchone()[0]
+            cur.execute("SELECT count(*) FROM assessment.test_cases")
+            tests = cur.fetchone()[0]
+            return {
+                "projects": projects, "applications": applications,
+                "web": surfaces.get("web",0), "rest":surfaces.get("rest",0),
+                "soap":surfaces.get("soap",0), "operations":operations,
+                "test_cases":tests,
+            }
+
+@app.get("/v1/applications")
+def list_applications(surface: Literal["web","rest","soap"] | None = None, ctx: tuple[str,str] = Depends(tenant_context)):
+    org_id, subject = ctx
+    with scoped_connection(org_id) as conn:
+        require_portal_role(conn,org_id,subject)
+        with conn.cursor() as cur:
+            cur.execute("""
+                SELECT a.id::text, a.project_id::text, a.name, a.surface,
+                       a.environment, a.target_reference, a.status, p.name,
+                       a.created_at
+                FROM assessment.applications a
+                JOIN assessment.projects p ON p.organization_id=a.organization_id
+                    AND p.id=a.project_id
+                WHERE (%s::text IS NULL OR a.surface=%s)
+                ORDER BY a.created_at DESC LIMIT 200
+            """, (surface,surface))
+            return {"applications":[{
+                "id":r[0],"project_id":r[1],"name":r[2],"surface":r[3],
+                "environment":r[4],"target_reference":r[5],"status":r[6],
+                "project_name":r[7],"created_at":r[8].isoformat()
+            } for r in cur.fetchall()]}
+
+@app.post("/v1/applications", status_code=201)
+def create_application(payload: CreateApplication, ctx: tuple[str,str] = Depends(tenant_context)):
+    org_id, subject = ctx
+    with scoped_connection(org_id) as conn:
+        require_portal_role(conn,org_id,subject,write=True)
+        with conn.cursor() as cur:
+            cur.execute("""
+                SELECT EXISTS(SELECT 1 FROM assessment.projects WHERE id=%s AND organization_id=%s)
+            """,(payload.project_id, org_id))
+            if not cur.fetchone()[0]:
+                raise HTTPException(status_code=404,detail="Project not found")
+            cur.execute("""
+                INSERT INTO assessment.applications(
+                    organization_id,project_id,name,surface,environment,target_reference
+                ) VALUES (%s,%s,%s,%s,%s,%s) RETURNING id::text
+            """,(org_id,payload.project_id,payload.name.strip(),payload.surface,
+                 payload.environment.strip(),payload.target_reference.strip()))
+            new_id=cur.fetchone()[0]
+            portal_audit(cur,org_id,subject,"application.created",new_id)
+            return {"id":new_id,"status":"draft"}
+
+@app.get("/v1/inventory")
+def list_inventory(ctx: tuple[str,str] = Depends(tenant_context)):
+    org_id, subject = ctx
+    with scoped_connection(org_id) as conn:
+        require_portal_role(conn,org_id,subject)
+        with conn.cursor() as cur:
+            cur.execute("""
+                SELECT o.id::text,o.application_id::text,a.name,o.surface,
+                       o.method,o.path,o.operation_name,o.imported_from,o.created_at
+                FROM assessment.operations o JOIN assessment.applications a
+                ON a.organization_id=o.organization_id AND a.id=o.application_id
+                ORDER BY o.created_at DESC LIMIT 200
+            """)
+            return {"operations":[{"id":r[0],"application_id":r[1],
+                "application_name":r[2],"surface":r[3],"method":r[4],
+                "path":r[5],"operation_name":r[6],"imported_from":r[7],
+                "created_at":r[8].isoformat()} for r in cur.fetchall()]}
+
+@app.post("/v1/inventory", status_code=201)
+def create_operation(payload: CreateOperation, ctx: tuple[str,str] = Depends(tenant_context)):
+    org_id, subject = ctx
+    with scoped_connection(org_id) as conn:
+        require_portal_role(conn,org_id,subject,write=True)
+        with conn.cursor() as cur:
+            cur.execute("""
+                SELECT surface FROM assessment.applications
+                WHERE id=%s AND organization_id=%s
+            """,(payload.application_id,org_id))
+            row=cur.fetchone()
+            if not row:
+                raise HTTPException(status_code=404,detail="Application not found")
+            cur.execute("""
+                INSERT INTO assessment.operations(
+                   organization_id,application_id,surface,method,path,operation_name
+                ) VALUES (%s,%s,%s,%s,%s,%s) RETURNING id::text
+            """,(org_id,payload.application_id,row[0],payload.method.strip().upper(),
+                 payload.path.strip(),payload.operation_name.strip()))
+            new_id=cur.fetchone()[0]
+            portal_audit(cur,org_id,subject,"operation.created",new_id)
+            return {"id":new_id}
+
+@app.get("/v1/knowledge/sources")
+def list_knowledge_sources(ctx: tuple[str,str] = Depends(tenant_context)):
+    org_id, subject=ctx
+    with scoped_connection(org_id) as conn:
+        require_portal_role(conn,org_id,subject)
+        with conn.cursor() as cur:
+            cur.execute("""
+                SELECT s.source_key, s.version, s.last_success_at, count(r.id)
+                FROM knowledge.sources s
+                LEFT JOIN knowledge.records r ON r.source_id=s.id AND r.approved=true
+                GROUP BY s.id ORDER BY s.source_key LIMIT 100
+            """)
+            return {"sources":[{
+                "key":r[0],"version":r[1],
+                "last_success_at":r[2].isoformat() if r[2] else None,
+                "approved_records":r[3]
+            } for r in cur.fetchall()]}
