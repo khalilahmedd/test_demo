@@ -6,7 +6,7 @@ cd "$(dirname "$0")"
 NS=kalisec-core
 DATA_NS=kalisec-data
 BUILDER=kalil-stage13-image-builder
-BASE_IMAGE=localhost/aegis/core:stage12-assessment-workflow-v1
+BASE_IMAGE=localhost/aegis/core:stage11-delete-fix-v2
 NEW_IMAGE=localhost/aegis/core:stage13-python-planner-v1
 REPO=https://raw.githubusercontent.com/khalilahmedd/test_demo/kali-sec-installers/aegis
 BK="$HOME/kalil-stage13-rollback-$(date +%Y%m%d-%H%M%S)"
@@ -27,10 +27,16 @@ kubectl -n "$NS" get ingress aegis-core -o yaml > "$BK/ingress.yaml"
 OLD_IMAGE=$(kubectl -n "$NS" get deploy aegis-core -o jsonpath='{.spec.template.spec.containers[?(@.name=="core")].image}')
 cat > "$BK/previous-image" <<< "$OLD_IMAGE"
 echo "Checking Stage13 source files..."
-if [[ "$OLD_IMAGE" != "localhost/aegis/core:stage12-assessment-workflow-v1" ]]; then
- echo "Expected deployed Stage12 image, found: $OLD_IMAGE. Review before upgrading." >&2; exit 1
-fi
-test -s portal/index.html && test -s portal/styles.css && test -s portal/app.js && test -s compat.py && test -s workflow.py && test -s V004__candidate_plans.sql && test -s api_planner.py && test -s kalil_planner.py
+case "$OLD_IMAGE" in
+  localhost/aegis/core:stage11-delete-fix-v2|localhost/aegis/core:stage12-assessment-workflow-v1)
+    BASE_IMAGE="$OLD_IMAGE"
+    ;;
+  *)
+    echo "Expected Stage11 or Stage12 Core image, found: $OLD_IMAGE. Refusing to overwrite an unknown deployment." >&2
+    exit 1
+    ;;
+esac
+test -s portal/index.html && test -s portal/styles.css && test -s portal/app.js && test -s compat.py && test -s workflow.py && test -s V003__findings.sql && test -s V004__candidate_plans.sql && test -s api_planner.py && test -s kalil_planner.py
 echo "Performing Python syntax checks before touching PostgreSQL..."
 python3 -m py_compile compat.py workflow.py api_planner.py kalil_planner.py
 if command -v node >/dev/null 2>&1; then node --check portal/app.js; fi
@@ -40,10 +46,13 @@ fi
 # V004 stores draft scenario candidates only; active execution is not enabled.
 PRIMARY=$(kubectl -n "$DATA_NS" get cluster kalisec-pg -o jsonpath='{.status.currentPrimary}')
 test -n "$PRIMARY"
+echo "Applying additive V003 findings schema (if not already installed)..."
+kubectl -n "$DATA_NS" exec -i "$PRIMARY" -c postgres -- \
+  psql -U postgres -d kalisec -X -v ON_ERROR_STOP=1 -1 < V003__findings.sql
 echo "Applying V004 candidate-plan schema (no active scanning)..."
 kubectl -n "$DATA_NS" exec -i "$PRIMARY" -c postgres -- \
   psql -U postgres -d kalisec -X -v ON_ERROR_STOP=1 -1 < V004__candidate_plans.sql
-echo "V004 applied; existing assessment data preserved."
+echo "V003/V004 applied; existing assessment data preserved."
 
 curl -fsSL "$REPO/stage06/app.py" -o "$TMP/app.py"
 printf '\nfrom compat import install as install_blueprint_compat\ninstall_blueprint_compat(app)\nfrom compat import install_import\ninstall_import(app)\nfrom workflow import install_workflow\ninstall_workflow(app)\nfrom api_planner import install_planner\ninstall_planner(app)\n' >> "$TMP/app.py"
