@@ -5,7 +5,7 @@ This package incorporates the user-approved source from `AEGIS_SEC_Private_Secur
 ## Supported in this cutover
 - Secure login and refresh persistence through existing same-origin HttpOnly session cookies.
 - Actual blueprint Dashboard, Assessments, Applications, API Inventory, Web/REST/SOAP, Knowledge Base UI.
-- Read existing Stage08 projects and inventory from PostgreSQL.
+- Read existing Stage08 projects and inventory from PostgreSQL.\n- Import bounded OpenAPI/Postman/HAR/WSDL inventory directly into PostgreSQL; raw source files are not stored.
 - Import bounded (2 MB) OpenAPI JSON, Postman JSON, HAR JSON and WSDL inventory into normalized PostgreSQL operations (raw files not saved).
 - Create Web/REST/SOAP assessments in PostgreSQL (creates a project plus initial application), with API-side normalized duplicate-name rejection and transactional audit.
 - Delete empty assessments with confirmation, admin-only authorization, and audit. Existing records with inventory/tests/evidence cannot be deleted; not cascaded.
@@ -15,7 +15,17 @@ This package incorporates the user-approved source from `AEGIS_SEC_Private_Secur
 - Synthetic demo loader, live Burp Bridge (HAR file inventory import is supported), passive inspection execution, AI planner, creating/editing findings/tests, knowledge bundle ingestion, report generation.
 - Visual architecture status components are labels, not live monitoring telemetry.
 
-## Deploy
+## Deploy directly from GitHub (Master01)
+
+```bash
+curl -fL https://raw.githubusercontent.com/khalilahmedd/test_demo/kali-sec-installers/aegis/stage10/install-from-github.sh -o install-from-github.sh
+chmod +x install-from-github.sh
+./install-from-github.sh
+```
+
+This installer downloads the complete, now-committed Stage10 source. The deployment uses Worker02's cached OCI image, preserving the old frontend and API until the new API route check passes.
+
+## Deploy from the optional ZIP
 Copy/extract this package to Master01. From its directory:
 
 ```bash
@@ -26,7 +36,7 @@ chmod +x deploy-stage10.sh
 The script reads the existing Stage09 Core source directly from the repository, appends `compat.py`, builds on Worker02 from an existing RKE2 local OCI base image (Docker Hub not required), validates the new API routes, then patches the existing Ingress with a `/api` prefix and publishes the original frontend assets via the existing `kalisec-web` NGINX ConfigMap. It **does not apply new migrations** or overwrite Stage08 tables. It saves the old deployment and ConfigMap to a dated backup directory and prints a rollback script path.
 
 ## GitHub
-After extracting the package on an authenticated workstation, run `./publish-to-github.sh`. This commits the source to `khalilahmedd/test_demo` branch `kali-sec-installers` under `aegis/stage10/` without changing `main`. Do not commit secrets or actual test evidence.
+The full Stage10 source is already published in `khalilahmedd/test_demo`, branch `kali-sec-installers`, under `aegis/stage10/`. The optional package includes a publishing helper for source maintenance. Do not commit secrets or real assessment evidence.
 
 ## Security notes
 - No SQLite production use.
