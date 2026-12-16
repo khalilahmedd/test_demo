@@ -1,0 +1,21 @@
+{
+  "format": "security-knowledge-bundle-v1",
+  "sources": [
+    {
+      "slug": "historical",
+      "version": "demo-1",
+      "records": [
+        {
+          "id": "SYNTHETIC-AUTH-001",
+          "title": "Credential pairing should identify the registered client",
+          "content": "In synthetic test environments, verify that API keys and application identifiers are paired with the correct registered client. Confirm token claims and operation entitlements before drawing security conclusions. This is a hypothesis template, not a confirmed vulnerability."
+        },
+        {
+          "id": "SYNTHETIC-WORKFLOW-002",
+          "title": "Failed HTTP response can coexist with business-state transition",
+          "content": "For approved disposable transactions, compare the API response to the final persisted business state. An HTTP error is not enough to prove that the business operation did not begin. This is a reusable test idea, not evidence of an actual incident."
+        }
+      ]
+    }
+  ]
+}
