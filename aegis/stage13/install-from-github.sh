@@ -5,7 +5,7 @@ DIR="${HOME}/kalil-stage13"
 mkdir -p "$DIR/portal"
 cd "$DIR"
 BASE=https://raw.githubusercontent.com/khalilahmedd/test_demo/kali-sec-installers/aegis/stage13
-for file in compat.py workflow.py api_planner.py kalil_planner.py V003__findings.sql V004__candidate_plans.sql deploy-stage13.sh; do
+for file in compat.py workflow.py api_planner.py kalil_planner.py V003__findings.sql V004__candidate_plans.sql deploy-stage13.sh sample-openapi.json test_planner.py; do
   curl -fsSL "$BASE/$file" -o "$file"
 done
 for file in index.html styles.css app.js sample-knowledge-bundle.json; do
