@@ -1,0 +1,27 @@
+{
+  "openapi": "3.0.3",
+  "info": {"title": "KALIL/SEC Example Payments API", "version": "1.0.0"},
+  "paths": {
+    "/payments/{paymentId}": {
+      "get": {
+        "operationId": "getPayment",
+        "parameters": [
+          {"name": "paymentId", "in": "path", "required": true,
+           "schema": {"type": "string"}}
+        ],
+        "responses": {"200": {"description": "Payment details"}}
+      }
+    },
+    "/payments": {
+      "post": {
+        "operationId": "createPayment",
+        "requestBody": {"content": {"application/json":
+          {"schema": {"type": "object", "properties": {
+            "reference": {"type": "string"},
+            "accountId": {"type": "string"},
+            "amount": {"type": "number"}}}}}},
+        "responses": {"201": {"description": "Created"}}
+      }
+    }
+  }
+}
