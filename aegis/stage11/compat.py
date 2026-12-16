@@ -96,9 +96,15 @@ def install(app):
                     SELECT p.id::text,p.name,p.status,p.created_at,
                            a.surface,a.environment,a.target_reference,
                            (SELECT count(*) FROM assessment.operations o
-                            WHERE o.organization_id=p.organization_id AND o.application_id=a.id),
+                            JOIN assessment.applications ax
+                              ON ax.id=o.application_id AND ax.organization_id=o.organization_id
+                            WHERE o.organization_id=p.organization_id AND ax.project_id=p.id),
                            (SELECT count(*) FROM assessment.test_cases t
-                            WHERE t.organization_id=p.organization_id AND t.application_id=a.id)
+                            JOIN assessment.applications ax
+                              ON ax.id=t.application_id AND ax.organization_id=t.organization_id
+                            WHERE t.organization_id=p.organization_id AND ax.project_id=p.id),
+                           (SELECT count(*) FROM assessment.applications ax
+                            WHERE ax.organization_id=p.organization_id AND ax.project_id=p.id)
                     FROM assessment.projects p
                     LEFT JOIN LATERAL (
                         SELECT * FROM assessment.applications a
@@ -111,7 +117,7 @@ def install(app):
                  'created_at':r[3].isoformat(),'updated_at':r[3].isoformat(),
                  'surface':r[4] or 'unassigned', 'environment':r[5] or '',
                  'target':r[6] or 'Target not registered',
-                 'operations':int(r[7] or 0),'tests':int(r[8] or 0), 'findings':0}
+                 'operations':int(r[7] or 0),'tests':int(r[8] or 0), 'applications':int(r[9] or 0), 'findings':0}
                 for r in rows]
 
     @app.post('/api/assessments',status_code=201)
