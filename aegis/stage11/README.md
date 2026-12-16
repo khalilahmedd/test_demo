@@ -44,3 +44,13 @@ The three preexisting Unified Portal projects are not auto-deduplicated or delet
 
 ## Known limitations
 This is a regulated-platform development release, not production-complete. The original prototype's AI planner, Burp Bridge, passive inspection engine, findings editing, and report generation are still gated pending their security, evidence and authorization implementations. The prior cluster DNS/SELinux investigation is also not yet closed.
+
+
+## 2026-12-17 — Confirmed delete fix (Stage 11 v2)
+The user provided a FastAPI traceback from `DELETE /api/assessments/{assessment_id}`:
+`psycopg.errors.InsufficientPrivilege: permission denied for table projects` on `SELECT ... FOR UPDATE`.
+PostgreSQL requires additional `UPDATE` privilege for locking selects. KALIL/SEC's `aegis_runtime` role intentionally lacks broad `UPDATE` privileges. The confirmed fix removes `FOR UPDATE` from the delete lookup (and `FOR KEY SHARE` from the parent assessment lookup during application registration). Referential integrity is still enforced by PostgreSQL foreign keys and the deletion runs within a transaction with an audit event. No UPDATE permission is granted.
+
+Also removes the locking-select clause from the equivalent `/v1/projects/{project_id}` delete endpoint. The installer now builds an immutable-by-tag `localhost/aegis/core:stage11-delete-fix-v2` image to force a new Kubernetes rollout.
+
+Re-run `install-from-github.sh` to apply v2. If deletion returns another error, inspect backend logs for further database privileges, references, or RLS policies rather than deleting directly in PostgreSQL.
