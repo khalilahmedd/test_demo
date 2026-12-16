@@ -1,0 +1,24 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: aegis-core
+  namespace: kalisec-core
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+spec:
+  ingressClassName: REPLACE_INGRESS_CLASS
+  tls:
+    - hosts:
+        - REPLACE_HOST
+      secretName: ashal-cert
+  rules:
+    - host: REPLACE_HOST
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: aegis-core
+                port:
+                  number: 8080
