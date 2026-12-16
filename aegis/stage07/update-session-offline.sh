@@ -48,6 +48,9 @@ kubectl --request-timeout=10m -n "$NS" exec "$POD" -- sh -ec \
   'docker save -o /tmp/aegis-session.tar localhost/aegis/core:stage07-session-v1 && ctr --address /host-containerd.sock --namespace k8s.io images import /tmp/aegis-session.tar'
 echo "Updating Core API Deployment..."
 kubectl -n "$NS" set image deployment/aegis-core core="$NEW_IMAGE"
+# The image tag may already be set: always force Pod recreation so containerd
+# loads the freshly imported image, rather than reusing the old running Pod.
+kubectl -n "$NS" rollout restart deployment/aegis-core
 kubectl -n "$NS" rollout status deployment/aegis-core --timeout=240s
 
 echo "Updating dashboard HTML after backend is Ready..."
