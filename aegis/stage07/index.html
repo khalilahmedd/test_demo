@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>KALI/SEC | Security Assessments</title>
+<style>
+:root{color-scheme:dark;--bg:#0a1120;--card:#142137;--border:#2b3d56;--fg:#edf4fd;--muted:#a6b5cc;--accent:#39d9b7}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 90% 0,#164052,var(--bg) 40%);color:var(--fg);font:15px system-ui,-apple-system,sans-serif}
+header{padding:22px 6%;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:15px}.brand{font-size:24px;letter-spacing:2px;font-weight:800}.brand span{color:var(--accent)}
+main{max-width:1060px;margin:55px auto;padding:0 24px}.panel{background:var(--card);border:1px solid var(--border);padding:28px;border-radius:16px}
+#login{max-width:435px;margin:70px auto}h1{font-size:29px;margin:6px 0 12px}h2{margin:0}.muted,small{color:var(--muted)}.tag{color:var(--accent);font-size:12px;text-transform:uppercase;letter-spacing:1.5px}
+label{display:block;margin:20px 0 7px;color:var(--muted)}input{width:100%;padding:13px;border-radius:8px;background:#0a1424;border:1px solid #48607b;color:var(--fg);font:inherit}input:focus{outline:2px solid var(--accent)}
+button{background:var(--accent);color:#00221d;border:0;border-radius:8px;padding:12px 18px;font:inherit;font-weight:700;cursor:pointer}.secondary{background:transparent;color:var(--fg);border:1px solid var(--border)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:15px;flex-wrap:wrap}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin:28px 0}.stat{background:#192940;border:1px solid var(--border);padding:22px;border-radius:12px}.num{font-size:33px;font-weight:800;margin-top:8px}
+.hidden{display:none!important}.error{color:#ffb2b2;min-height:26px;margin:12px 0}.project{padding:18px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;gap:15px}
+</style></head>
+<body><header><div class="brand">KALI<span>/SEC</span></div><div class="row"><span class="muted">Private Security Assessment Platform</span><button class="secondary hidden" id="logout">Sign out</button></div></header>
+<main><section class="panel" id="login"><div class="tag">Secure workspace</div><h1>Sign in</h1><p class="muted">Access your authorized security assessments.</p>
+<form id="login-form"><label for="username">Username</label><input id="username" autocomplete="username" required maxlength="128" value="ahmed.khalil">
+<label for="password">Password</label><input id="password" type="password" autocomplete="current-password" maxlength="1024" required>
+<p><button id="login-button" type="submit">Sign in</button></p><div id="login-error" class="error" role="alert"></div></form><small>Authorized access only.</small></section>
+<section id="dashboard" class="hidden"><div class="row"><div><div class="tag">Control Center</div><h1>Assessment projects</h1><p class="muted">Signed in as <span id="user-display"></span></p></div><button class="secondary" id="refresh">Refresh</button></div>
+<div class="grid"><div class="stat"><div class="muted">Projects</div><div class="num" id="project-count">—</div></div><div class="stat"><div class="muted">Assessments</div><div class="num">—</div><small>Engine in upcoming stage</small></div><div class="stat"><div class="muted">Findings</div><div class="num">—</div><small>Evidence integration pending</small></div></div>
+<div class="panel"><div class="row"><h2>My projects</h2><button id="create-open">+ New project</button></div>
+<form class="hidden" id="create-form"><label for="project-name">Project name</label><input id="project-name" maxlength="200" required placeholder="e.g. Payments API Assessment"><p><button type="submit">Create</button> <button class="secondary" type="button" id="cancel">Cancel</button></p></form>
+<div id="dashboard-error" class="error" role="alert"></div><div id="projects"><p class="muted">Loading...</p></div></div></section></main>
+<script>
+'use strict';
+const el=id=>document.getElementById(id);let accessToken=null;let expiryTimer=null;
+function visible(id,value){el(id).classList.toggle('hidden',!value)}
+function logout(){accessToken=null;clearTimeout(expiryTimer);el('password').value='';el('projects').replaceChildren();visible('dashboard',false);visible('login',true);visible('logout',false)}
+async function api(path,options={}){const response=await fetch(path,{...options,cache:'no-store',credentials:'omit',headers:{'Accept':'application/json',...(options.body?{'Content-Type':'application/json'}:{}),...(accessToken?{'Authorization':'Bearer '+accessToken}:{})}});let data={};try{data=await response.json()}catch{}if(response.status===401&&path!='/v1/auth/login'){logout();throw Error('Session expired; sign in again')}if(!response.ok)throw Error(typeof data.detail==='string'?data.detail:'Request failed ('+response.status+')');return data}
+el('login-form').addEventListener('submit',async e=>{e.preventDefault();el('login-error').textContent='';el('login-button').disabled=true;try{const username=el('username').value;const d=await api('/v1/auth/login',{method:'POST',body:JSON.stringify({username,password:el('password').value})});accessToken=d.access_token;expiryTimer=setTimeout(logout,Math.max(1,Math.min(900,Number(d.expires_in)||900))*1000);el('password').value='';el('user-display').textContent=username;visible('login',false);visible('dashboard',true);visible('logout',true);await load()}catch(err){el('login-error').textContent=err.message}finally{el('login-button').disabled=false}});
+async function load(){el('dashboard-error').textContent='';try{const d=await api('/v1/projects');const projects=Array.isArray(d.projects)?d.projects:[];el('project-count').textContent=String(projects.length);el('projects').replaceChildren();if(!projects.length){const p=document.createElement('p');p.className='muted';p.textContent='No projects yet. Create your first authorized assessment.';el('projects').append(p)}for(const project of projects){const row=document.createElement('div');row.className='project';const title=document.createElement('strong');title.textContent=project.name;const status=document.createElement('small');status.textContent=project.status||'draft';row.append(title,status);el('projects').append(row)}}catch(err){el('dashboard-error').textContent=err.message}}
+el('logout').addEventListener('click',logout);el('refresh').addEventListener('click',load);el('create-open').addEventListener('click',()=>visible('create-form',true));el('cancel').addEventListener('click',()=>visible('create-form',false));
+el('create-form').addEventListener('submit',async e=>{e.preventDefault();el('dashboard-error').textContent='';try{await api('/v1/projects',{method:'POST',body:JSON.stringify({name:el('project-name').value})});el('project-name').value='';visible('create-form',false);await load()}catch(err){el('dashboard-error').textContent=err.message}});
+</script></body></html>
