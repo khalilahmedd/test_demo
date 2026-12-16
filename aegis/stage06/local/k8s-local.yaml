@@ -48,21 +48,31 @@ spec:
                 secretKeyRef:
                   name: aegis-core-runtime
                   key: DATABASE_URL
-            - name: OIDC_ISSUER
+            - name: LOCAL_USERNAME
               valueFrom:
-                configMapKeyRef:
-                  name: aegis-core-config
-                  key: OIDC_ISSUER
-            - name: OIDC_AUDIENCE
+                secretKeyRef:
+                  name: aegis-local-auth
+                  key: LOCAL_USERNAME
+            - name: LOCAL_PASSWORD_SALT
               valueFrom:
-                configMapKeyRef:
-                  name: aegis-core-config
-                  key: OIDC_AUDIENCE
-            - name: OIDC_JWKS_URL
+                secretKeyRef:
+                  name: aegis-local-auth
+                  key: LOCAL_PASSWORD_SALT
+            - name: LOCAL_PASSWORD_HASH
               valueFrom:
-                configMapKeyRef:
-                  name: aegis-core-config
-                  key: OIDC_JWKS_URL
+                secretKeyRef:
+                  name: aegis-local-auth
+                  key: LOCAL_PASSWORD_HASH
+            - name: LOCAL_ORG_ID
+              valueFrom:
+                secretKeyRef:
+                  name: aegis-local-auth
+                  key: LOCAL_ORG_ID
+            - name: JWT_SIGNING_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: aegis-local-auth
+                  key: JWT_SIGNING_KEY
           volumeMounts:
             - name: pg-ca
               mountPath: /etc/aegis/pg
