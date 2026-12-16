@@ -1,58 +1,95 @@
-"""AEGIS/SEC core API — initial authenticated project endpoint.
-
-Deployment prerequisites: configured OIDC issuer/audience, validated JWKS,
-a trusted organization-to-subject binding, and a DB role without RLS bypass.
-This service does not execute security tests.
-"""
+"""AEGIS/SEC local single-admin authentication for Stage 06 development deployment."""
+import hashlib
+import hmac
 import os
+import time
 import uuid
+import secrets
+from datetime import datetime, timedelta, timezone
 from contextlib import contextmanager
 
 import jwt
 import psycopg
 from fastapi import Depends, FastAPI, Header, HTTPException, status
 from pydantic import BaseModel, Field
-from jwt import PyJWKClient
 
-ISSUER = os.environ["OIDC_ISSUER"].rstrip("/")
-AUDIENCE = os.environ["OIDC_AUDIENCE"]
-JWKS_URL = os.environ["OIDC_JWKS_URL"]
 DB_URL = os.environ["DATABASE_URL"]
-jwks = PyJWKClient(JWKS_URL, cache_jwk_set=True, lifespan=300)
-app = FastAPI(title="AEGIS/SEC Core API", version="0.1.0", docs_url=None, redoc_url=None, openapi_url=None)
+LOCAL_USERNAME = os.environ["LOCAL_USERNAME"]
+LOCAL_PASSWORD_SALT = bytes.fromhex(os.environ["LOCAL_PASSWORD_SALT"])
+LOCAL_PASSWORD_HASH = bytes.fromhex(os.environ["LOCAL_PASSWORD_HASH"])
+LOCAL_ORG_ID = str(uuid.UUID(os.environ["LOCAL_ORG_ID"]))
+JWT_SIGNING_KEY = os.environ["JWT_SIGNING_KEY"]
+if len(JWT_SIGNING_KEY) < 43:
+    raise RuntimeError("JWT_SIGNING_KEY too short")
+JWT_ISSUER = "aegis-core-local"
+JWT_AUDIENCE = "aegis-core"
+TOKEN_MINUTES = 15
+MAX_FAILURES = 5
+LOCK_SECONDS = 900
+_failed_attempts = 0
+_locked_until = 0.0
+
+app = FastAPI(title="AEGIS/SEC Core API", version="0.2.0", docs_url=None, redoc_url=None, openapi_url=None)
 
 
 class CreateProject(BaseModel):
     name: str = Field(min_length=1, max_length=200)
 
 
-def identity(authorization: str = Header(...)) -> dict:
+class LoginRequest(BaseModel):
+    username: str = Field(min_length=1, max_length=128)
+    password: str = Field(min_length=1, max_length=1024)
+
+
+@app.post("/v1/auth/login")
+def login(payload: LoginRequest):
+    global _failed_attempts, _locked_until
+    now = time.monotonic()
+    if now < _locked_until:
+        raise HTTPException(status_code=429, detail="Too many login attempts")
+    proposed = hashlib.pbkdf2_hmac("sha256", payload.password.encode("utf-8"), LOCAL_PASSWORD_SALT, 600000)
+    username_matches = hmac.compare_digest(payload.username.encode("utf-8"), LOCAL_USERNAME.encode("utf-8"))
+    if not (username_matches and hmac.compare_digest(proposed, LOCAL_PASSWORD_HASH)):
+        _failed_attempts += 1
+        if _failed_attempts >= MAX_FAILURES:
+            _locked_until = now + LOCK_SECONDS
+            _failed_attempts = 0
+        raise HTTPException(status_code=401, detail="Invalid credentials")
+    _failed_attempts = 0
+    _locked_until = 0.0
+    issued = datetime.now(timezone.utc)
+    token = jwt.encode({
+        "iss": JWT_ISSUER,
+        "aud": JWT_AUDIENCE,
+        "sub": LOCAL_USERNAME,
+        "aegis_org_id": LOCAL_ORG_ID,
+        "iat": issued,
+        "nbf": issued,
+        "exp": issued + timedelta(minutes=TOKEN_MINUTES),
+        "jti": str(uuid.uuid4()),
+    }, JWT_SIGNING_KEY, algorithm="HS256")
+    return {"access_token": token, "token_type": "bearer", "expires_in": TOKEN_MINUTES * 60}
+
+
+def identity(authorization: str = Header(default="")) -> dict:
     if not authorization.startswith("Bearer "):
         raise HTTPException(status_code=401, detail="Bearer token required")
-    token = authorization[7:]
     try:
-        signing_key = jwks.get_signing_key_from_jwt(token)
         claims = jwt.decode(
-            token, signing_key.key, algorithms=["RS256", "ES256"],
-            issuer=ISSUER, audience=AUDIENCE,
-            options={"require": ["exp", "iss", "aud", "sub"]},
-            leeway=30,
+            authorization[7:], JWT_SIGNING_KEY,
+            algorithms=["HS256"], issuer=JWT_ISSUER, audience=JWT_AUDIENCE,
+            options={"require": ["iss", "aud", "sub", "iat", "nbf", "exp", "jti"]},
+            leeway=10,
         )
-        return claims
-    except Exception:
-        raise HTTPException(status_code=401, detail="Invalid access token")
+    except jwt.PyJWTError:
+        raise HTTPException(status_code=401, detail="Invalid or expired access token")
+    if claims.get("sub") != LOCAL_USERNAME or claims.get("aegis_org_id") != LOCAL_ORG_ID:
+        raise HTTPException(status_code=401, detail="Invalid token subject")
+    return claims
 
 
 def tenant_context(claims: dict = Depends(identity)) -> tuple[str, str]:
-    # This claim MUST be provided by a trusted identity provider as an explicit
-    # organization binding. Never allow a caller-controlled header to set it.
-    org = claims.get("aegis_org_id")
-    subject = claims.get("sub")
-    try:
-        tenant = str(uuid.UUID(org))
-    except (ValueError, TypeError, AttributeError):
-        raise HTTPException(status_code=403, detail="No trusted organization binding")
-    return tenant, subject
+    return LOCAL_ORG_ID, LOCAL_USERNAME
 
 
 @contextmanager
