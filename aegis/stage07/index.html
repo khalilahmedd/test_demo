@@ -25,12 +25,67 @@ button{background:var(--accent);color:#00221d;border:0;border-radius:8px;padding
 <div id="dashboard-error" class="error" role="alert"></div><div id="projects"><p class="muted">Loading...</p></div></div></section></main>
 <script>
 'use strict';
-const el=id=>document.getElementById(id);let accessToken=null;let expiryTimer=null;
+const el=id=>document.getElementById(id);
 function visible(id,value){el(id).classList.toggle('hidden',!value)}
-function logout(){accessToken=null;clearTimeout(expiryTimer);el('password').value='';el('projects').replaceChildren();visible('dashboard',false);visible('login',true);visible('logout',false)}
-async function api(path,options={}){const response=await fetch(path,{...options,cache:'no-store',credentials:'omit',headers:{'Accept':'application/json',...(options.body?{'Content-Type':'application/json'}:{}),...(accessToken?{'Authorization':'Bearer '+accessToken}:{})}});let data={};try{data=await response.json()}catch{}if(response.status===401&&path!='/v1/auth/login'){logout();throw Error('Session expired; sign in again')}if(!response.ok)throw Error(typeof data.detail==='string'?data.detail:'Request failed ('+response.status+')');return data}
-el('login-form').addEventListener('submit',async e=>{e.preventDefault();el('login-error').textContent='';el('login-button').disabled=true;try{const username=el('username').value;const d=await api('/v1/auth/login',{method:'POST',body:JSON.stringify({username,password:el('password').value})});accessToken=d.access_token;expiryTimer=setTimeout(logout,Math.max(1,Math.min(900,Number(d.expires_in)||900))*1000);el('password').value='';el('user-display').textContent=username;visible('login',false);visible('dashboard',true);visible('logout',true);await load()}catch(err){el('login-error').textContent=err.message}finally{el('login-button').disabled=false}});
-async function load(){el('dashboard-error').textContent='';try{const d=await api('/v1/projects');const projects=Array.isArray(d.projects)?d.projects:[];el('project-count').textContent=String(projects.length);el('projects').replaceChildren();if(!projects.length){const p=document.createElement('p');p.className='muted';p.textContent='No projects yet. Create your first authorized assessment.';el('projects').append(p)}for(const project of projects){const row=document.createElement('div');row.className='project';const title=document.createElement('strong');title.textContent=project.name;const status=document.createElement('small');status.textContent=project.status||'draft';row.append(title,status);el('projects').append(row)}}catch(err){el('dashboard-error').textContent=err.message}}
-el('logout').addEventListener('click',logout);el('refresh').addEventListener('click',load);el('create-open').addEventListener('click',()=>visible('create-form',true));el('cancel').addEventListener('click',()=>visible('create-form',false));
-el('create-form').addEventListener('submit',async e=>{e.preventDefault();el('dashboard-error').textContent='';try{await api('/v1/projects',{method:'POST',body:JSON.stringify({name:el('project-name').value})});el('project-name').value='';visible('create-form',false);await load()}catch(err){el('dashboard-error').textContent=err.message}});
+function renderSignedOut(){el('password').value='';el('projects').replaceChildren();visible('dashboard',false);visible('login',true);visible('logout',false)}
+async function api(path,options={}){
+  const response=await fetch(path,{...options,cache:'no-store',credentials:'same-origin',headers:{
+    'Accept':'application/json','X-Kalisec-Request':'1',
+    ...(options.body?{'Content-Type':'application/json'}:{})
+  }});
+  let data={};try{data=await response.json()}catch{}
+  if(response.status===401&&path!='/v1/auth/login'){renderSignedOut();throw Error('Session expired. Sign in again.')}
+  if(!response.ok)throw Error(typeof data.detail==='string'?data.detail:'Request failed ('+response.status+')');
+  return data;
+}
+function renderSignedIn(username){
+  el('user-display').textContent=username;
+  visible('login',false);visible('dashboard',true);visible('logout',true);
+}
+async function restoreSession(){
+  try{
+    const r=await fetch('/v1/auth/session',{credentials:'same-origin',cache:'no-store',headers:{'Accept':'application/json'}});
+    if(!r.ok){renderSignedOut();return}
+    const data=await r.json();
+    renderSignedIn(data.username);
+    await load();
+  }catch{renderSignedOut()}
+}
+el('login-form').addEventListener('submit',async e=>{
+  e.preventDefault();el('login-error').textContent='';el('login-button').disabled=true;
+  try{
+    const username=el('username').value;
+    await api('/v1/auth/login',{method:'POST',body:JSON.stringify({username,password:el('password').value})});
+    el('password').value='';renderSignedIn(username);await load()
+  }catch(err){el('login-error').textContent=err.message}
+  finally{el('login-button').disabled=false}
+});
+async function load(){
+  el('dashboard-error').textContent='';
+  try{
+    const d=await api('/v1/projects');
+    const projects=Array.isArray(d.projects)?d.projects:[];
+    el('project-count').textContent=String(projects.length);
+    el('projects').replaceChildren();
+    if(!projects.length){const p=document.createElement('p');p.className='muted';p.textContent='No projects yet. Create your first authorized assessment.';el('projects').append(p)}
+    for(const project of projects){
+      const row=document.createElement('div');row.className='project';
+      const title=document.createElement('strong');title.textContent=project.name;
+      const status=document.createElement('small');status.textContent=project.status||'draft';
+      row.append(title,status);el('projects').append(row);
+    }
+  }catch(err){el('dashboard-error').textContent=err.message}
+}
+el('logout').addEventListener('click',async()=>{try{await api('/v1/auth/logout',{method:'POST'})}finally{renderSignedOut()}});
+el('refresh').addEventListener('click',load);
+el('create-open').addEventListener('click',()=>visible('create-form',true));
+el('cancel').addEventListener('click',()=>visible('create-form',false));
+el('create-form').addEventListener('submit',async e=>{
+  e.preventDefault();el('dashboard-error').textContent='';
+  try{
+    await api('/v1/projects',{method:'POST',body:JSON.stringify({name:el('project-name').value})});
+    el('project-name').value='';visible('create-form',false);await load();
+  }catch(err){el('dashboard-error').textContent=err.message}
+});
+restoreSession();
 </script></body></html>
