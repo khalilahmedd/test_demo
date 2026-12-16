@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer"><meta name="color-scheme" content="dark">
-<title>AEGIS/SEC · Private Security Assessment Platform</title>
+<title>KALIL/SEC · Private Security Assessment Platform</title>
 <style>
 :root{--bg:#06121d;--nav:#071522;--panel:#0a1c2b;--panel2:#0d2434;--border:#234154;--line:#193449;--txt:#dceefa;--muted:#88a0b7;--accent:#42c9ec;--green:#25dcaa}
 *{box-sizing:border-box}html,body{height:100%;margin:0}body{background:radial-gradient(ellipse at 55% 8%,#0c3041 0,transparent 43%),var(--bg);color:var(--txt);font:14px/1.5 Inter,system-ui,-apple-system,Segoe UI,sans-serif}button,input,select{font:inherit}button{cursor:pointer}button:disabled{opacity:.6;cursor:not-allowed}
@@ -24,17 +24,17 @@ main{min-width:0}.top{height:62px;border-bottom:1px solid var(--line);display:fl
 </head>
 <body>
 <div class="app">
-<aside><div class="brand"><div class="logo">◇</div><div><strong>AEGIS<em>/SEC</em></strong><small>SECURITY INTELLIGENCE</small></div></div>
+<aside><div class="brand"><div class="logo">◇</div><div><strong>KALIL<em>/SEC</em></strong><small>SECURITY INTELLIGENCE</small></div></div>
 <div class="overline">WORKSPACE</div><nav id="nav" aria-label="Workspace modules"></nav>
 <div class="aside-foot"><div class="private"><b>●</b> Private environment<small>No cloud inference · Offline first</small></div></div></aside>
 <main><div class="top"><div class="crumb">WORKSPACE / <strong id="crumb">Dashboard</strong></div><div class="topright"><span class="chip green">● Private deployment</span><span class="chip">RKE2 · PostgreSQL</span><span class="chip">Stage 09</span><button class="btn secondary hidden" id="signout">Sign out</button></div></div>
 <div class="page">
-<section id="login" class="loginbox hidden"><div class="eyebrow">SECURE WORKSPACE</div><h1>Welcome to AEGIS/SEC</h1><p class="muted">Authorized security assessment personnel only.</p>
+<section id="login" class="loginbox hidden"><div class="eyebrow">SECURE WORKSPACE</div><h1>Welcome to KALIL/SEC</h1><p class="muted">Authorized security assessment personnel only.</p>
 <form id="login-form"><label class="field" for="username">Username</label><input id="username" autocomplete="username" required value="ahmed.khalil" maxlength="128">
 <label class="field" for="password">Password</label><input id="password" type="password" autocomplete="current-password" required>
 <p class="error" id="login-error"></p><button class="btn" type="submit">Sign in securely</button></form></section>
 <section id="workspace" class="hidden"><div class="heading"><div><div class="eyebrow">SECURITY WORKSPACE</div><h1 id="title">Dashboard</h1><p class="sub" id="subtitle">Private security assessment platform</p></div><div class="actions"><span class="chip" id="operator"></span><button id="refresh" class="btn secondary">↻ Refresh</button><button id="new" class="btn">+ New</button></div></div><div class="error" id="error" role="alert"></div><div id="content"></div></section>
-</div><footer class="footer">AEGIS/SEC · Private Security Assessment Platform · Stage 09 PostgreSQL foundation · No active scanning enabled</footer></main></div>
+</div><footer class="footer">KALIL/SEC · Private Security Assessment Platform · Stage 09 PostgreSQL foundation · No active scanning enabled</footer></main></div>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -75,13 +75,44 @@ async function fetchOverview(){const [o,p,a,i]=await Promise.all([api("/v1/porta
 async function render(){if(!session)return;msg("");const root=$("content");clear(root);heading(active,"Secure, PostgreSQL-backed assessment workspace");
 try{
 if(active==="Dashboard"){await fetchOverview();heading(active,"Security assessment control center · authorized workspace");root.append(gridStats([["Assessments",overview.projects,"▤"],["Applications",overview.applications,"◈"],["API operations",overview.operations,"♧"],["Test cases",overview.test_cases,"✓"]]));const p=panel("Application surfaces");p.append(gridStats([["Web Apps",overview.web,"◎"],["REST APIs",overview.rest,"⌘"],["SOAP Services",overview.soap,"⌘"]]));root.append(p);const recent=panel("Recent assessments");recent.append(table(["Name","Status","Created"],projects.slice(0,8).map(x=>[x.name,x.status,new Date(x.created_at).toLocaleString()])));root.append(recent);return}
-if(active==="Assessments"){const d=await api("/v1/projects");projects=d.projects??[];heading(active,"Authorization-aware projects and assessment scope");root.append(gridStats([["Projects",projects.length,"▤"]]));const p=panel("Assessment projects");addForm(p,[{key:"name",label:"Assessment / project name",max:200}],v=>api("/v1/projects",{method:"POST",body:JSON.stringify(v)}));p.append(table(["Project","Status","Created"],projects.map(x=>[x.name,x.status,new Date(x.created_at).toLocaleString()])));root.append(p);return}
+if(active==="Assessments"){
+  const d=await api("/v1/projects");projects=d.projects??[];
+  heading(active,"Authorization-aware projects and assessment scope");
+  root.append(gridStats([["Projects",projects.length,"▤"]]));
+  const p=panel("Assessment projects");
+  addForm(p,[{key:"name",label:"Assessment / project name",max:200}],v=>{
+    const name=v.name.trim().replace(/\\s+/g," ");
+    if(projects.some(p=>p.name.trim().replace(/\\s+/g," ").toLocaleLowerCase()===name.toLocaleLowerCase())){
+      throw Error("A project with this name already exists");
+    }
+    return api("/v1/projects",{method:"POST",body:JSON.stringify({name})});
+  });
+  const wrap=table(["Project","Status","Created","Actions"],projects.map(x=>[
+    x.name,x.status,new Date(x.created_at).toLocaleString(),""
+  ]));
+  const rows=wrap.querySelectorAll("tbody tr");
+  projects.forEach((project,i)=>{
+    const cell=rows[i].lastElementChild;
+    const del=node("button","Delete","btn secondary");
+    del.type="button";del.setAttribute("aria-label","Delete project "+project.name);
+    del.onclick=async()=>{
+      if(!window.confirm('Delete project "'+project.name+'"? This cannot be undone. Projects with registered applications cannot be deleted.'))return;
+      del.disabled=true;msg("");
+      try{
+        await api("/v1/projects/"+encodeURIComponent(project.id),{method:"DELETE"});
+        await render();
+      }catch(err){msg(err.message);del.disabled=false}
+    };
+    cell.append(del);
+  });
+  p.append(wrap);root.append(p);return
+}
 if(["Applications","Web Apps","REST APIs","SOAP Services"].includes(active)){const filter={"Web Apps":"web","REST APIs":"rest","SOAP Services":"soap"}[active];const [a,p]=await Promise.all([api("/v1/applications"+(filter?"?surface="+filter:"")),api("/v1/projects")]);apps=a.applications??[];projects=p.projects??[];heading(active,"Manage in-scope application targets and technology surfaces");root.append(gridStats([["Registered applications",apps.length,"◈"]]));const pbox=panel("Application inventory");if(projects.length){addForm(pbox,[{key:"project_id",label:"Assessment project",choices:projects.map(p=>({value:p.id,label:p.name}))},{key:"name",label:"Application name"},{key:"surface",label:"Surface",choices:(filter?[filter]:["web","rest","soap"]).map(x=>({value:x,label:x.toUpperCase()}))},{key:"environment",label:"Environment",placeholder:"UAT"},{key:"target_reference",label:"Target reference",max:512,placeholder:"Asset name or approved scope reference"}],v=>api("/v1/applications",{method:"POST",body:JSON.stringify(v)}))}else{pbox.append(node("p","Create an assessment project before registering applications.","notice"))}pbox.append(table(["Name","Surface","Project","Environment","Target reference","Status"],apps.map(x=>[x.name,x.surface.toUpperCase(),x.project_name,x.environment,x.target_reference,x.status])));root.append(pbox);return}
 if(active==="API Inventory"){const [i,a]=await Promise.all([api("/v1/inventory"),api("/v1/applications")]);operations=i.operations??[];apps=(a.applications??[]).filter(x=>x.surface!=="web");heading(active,"REST and SOAP operation inventory · manual registration");root.append(gridStats([["Registered operations",operations.length,"♧"]]));const p=panel("Discovered / registered operations");if(apps.length){addForm(p,[{key:"application_id",label:"Application",choices:apps.map(a=>({value:a.id,label:a.name+" ("+a.surface+")"}))},{key:"operation_name",label:"Operation name"},{key:"method",label:"HTTP method / SOAP action",max:32,placeholder:"GET or SOAP"},{key:"path",label:"Path / operation",max:1024,placeholder:"/payments/v1/..."}],v=>api("/v1/inventory",{method:"POST",body:JSON.stringify(v)}))}else{p.append(node("p","Register a REST or SOAP application before adding its operations.","notice"))}p.append(table(["Application","Surface","Method","Path / QName","Operation"],operations.map(x=>[x.application_name,x.surface.toUpperCase(),x.method,x.path,x.operation_name])));root.append(p);return}
 if(active==="Knowledge Base"){const d=await api("/v1/knowledge/sources");sources=d.sources??[];heading(active,"Versioned curated intelligence · offline-first · no automatic template execution");root.append(node("div","Registered source groups are catalog definitions. Records only become available after an administrator-approved import. No Internet update or Nuclei execution is enabled.","notice"));root.append(gridStats([["Planned source groups",knowledgeNames.length,"▣"],["Imported groups",sources.filter(x=>x.last_success_at).length,"✓"],["Approved indexed records",sources.reduce((n,x)=>n+x.approved_records,0),"▤"]]));const grid=node("div",undefined,"tiles");for(const [name,desc] of knowledgeNames){const tile=node("div",undefined,"tile");tile.append(node("b","▣  "+name),node("small",desc));const found=sources.find(x=>x.key.toLowerCase().replace(/[^a-z0-9]/g,"")===name.toLowerCase().replace(/[^a-z0-9]/g,""));tile.append(node("span",found?(found.approved_records+" approved records"):"Awaiting approved import","tag"));grid.append(tile)}root.append(grid);return}
 if(active==="Settings"){heading(active,"Platform configuration and security status");const p=panel("Current deployment");p.append(node("p","Authentication: Secure HttpOnly session cookie · 30-minute token lifetime"));p.append(node("p","Persistence: PostgreSQL HA with tenant row-level security"));p.append(node("p","Active scanning: Disabled until approved scope, controls, and workers are implemented"));p.append(node("p","Update Knowledge Base: Not enabled yet — requires signed offline bundle validation and administrative approval"));root.append(p);return}
 heading(active,"Planned enterprise feature · implementation not yet connected");
-root.append(node("div","This module is part of the original AEGIS/SEC product blueprint. It is not yet connected to the Stage 09 backend. No scan, AI inference, vulnerability detection, or report generation is being claimed here.","notice"));
+root.append(node("div","This module is part of the original KALIL/SEC product blueprint. It is not yet connected to the Stage 09 backend. No scan, AI inference, vulnerability detection, or report generation is being claimed here.","notice"));
 const tile=node("div",undefined,"panel");tile.append(node("h2",active+" · Implementation roadmap"),node("p","The application shell is present. Backend workflows, evidence handling, authorization checks, and audit support are still required before this module is enabled.","muted"));root.append(tile);
 }catch(err){msg(err.message)}
 }
