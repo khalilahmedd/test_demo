@@ -183,7 +183,7 @@ def install(app):
         with scoped_connection(org) as conn:
             require_portal_role(conn,org,sub,write=True)
             with conn.cursor() as cur:
-                cur.execute('SELECT id FROM assessment.projects WHERE id=%s AND organization_id=%s FOR KEY SHARE',
+                cur.execute('SELECT id FROM assessment.projects WHERE id=%s AND organization_id=%s',
                             (payload.project_id,org))
                 if not cur.fetchone():
                     raise HTTPException(404,'Selected assessment does not exist')
@@ -258,7 +258,7 @@ def install(app):
                     WHERE u.organization_id=%s AND u.external_subject=%s
                     AND u.status='active' AND r.role_key='org_admin')''',(org,sub))
                 if not cur.fetchone()[0]: raise HTTPException(403,'Only organization administrators can delete assessments')
-                cur.execute('SELECT id FROM assessment.projects WHERE id=%s AND organization_id=%s FOR UPDATE',(assessment_id,org))
+                cur.execute('SELECT id FROM assessment.projects WHERE id=%s AND organization_id=%s',(assessment_id,org))
                 if not cur.fetchone():raise HTTPException(404,'Assessment not found')
                 cur.execute('''SELECT a.id FROM assessment.applications a
                     WHERE a.project_id=%s AND a.organization_id=%s''',(assessment_id,org))
