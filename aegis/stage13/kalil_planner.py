@@ -23,7 +23,7 @@ MAX_INPUT_BYTES = 4_000_000
 MAX_OPERATIONS = 3000
 ALLOWED_METHODS = {"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"}
 SENSITIVE_KEYS = {"password", "secret", "token", "authorization", "api_key", "apikey", "cookie", "client_secret"}
-ID_NAME_RE = re.compile(r"(?i)(?:^|[_-])(id|account|tenant|customer|user|payment|order|resource)(?:[_-]|$)")
+ID_NAME_RE = re.compile(r"(?i)(?:id$|account|tenant|customer|user|payment|order|resource)")
 
 
 def fingerprint(data: object) -> str:
@@ -264,7 +264,7 @@ def propose(op: Operation) -> list[dict]:
             "One test identity cannot read or change the other identity's resource.",
             "Compare business ownership and server state using both test identities.",
             ["Explicit written authorization","Two isolated test accounts","Two disposable records"])
-    if op.method in ("POST","PUT","PATCH","DELETE"):
+    if op.method in ("POST","PUT","PATCH","DELETE","SOAP"):
         add("AUTHZ-001","Role-based action restriction","Authorization","high",
             {"identity":"{{LOW_PRIVILEGE_TEST_USER}}"},
             "Low-privilege identity cannot execute restricted state-changing operations.",
@@ -283,7 +283,39 @@ def propose(op: Operation) -> list[dict]:
         {"set_header":{"Content-Type":"text/plain"},"body_template":"benign-test"},
         "Unsupported content types are rejected without revealing secrets.",
         "Check error handling and absence of sensitive disclosure.")
+    if op.surface == "web":
+        add("WEB-CORS-001","Unexpected Origin handling","Browser security","medium",
+            {"set_header":{"Origin":"https://untrusted.example"}},
+            "Cross-origin policies do not expose credentialed sensitive responses.",
+            "Inspect CORS headers; confirm impact in a real browser before reporting.")
+        if op.method in ("POST","PUT","PATCH","DELETE"):
+            add("WEB-CSRF-001","Cross-site state-change protection","Browser security","high",
+                {"origin":"https://untrusted.example","fetch_site":"cross-site"},
+                "Cross-site requests cannot perform unauthorized state changes.",
+                "Use browser-equivalent cookie behavior and verify persisted business state.",
+                ["Explicit authorization","Isolated disposable test object","Approved test browser"])
+    if op.surface == "soap":
+        add("SOAP-XML-001","Unexpected XML content handling","XML security","high",
+            {"replace_xml_body":"<Envelope><Header/><Body><kalilProbe>benign</kalilProbe></Body></Envelope>"},
+            "Unexpected XML shapes are processed or rejected safely.",
+            "Compare schema validation and business-state changes without treating generic errors as findings.")
+    if not op.fields:
+        add("SCHEMA-001","Input schema and parameter discovery","Coverage","informational",
+            {"field_mapping_required":"{{REAL_PARAMETER_FROM_SCHEMA}}",
+             "candidate_value":"benign-boundary-marker"},
+            "Unknown parameters must be identified before field-specific testing.",
+            "Obtain parameter names from OpenAPI/Postman schema or recorded test traffic.",
+            ["Parameter names not present in the imported operation metadata"])
     for field in op.fields[:6]:
+        add("INPUT-SQL-"+field.lower(),"SQL query handling for "+field,"Injection hypothesis","medium",
+            {"replace_field":field,"value":"single-quote-probe-'"},
+            "Untrusted values cannot change query semantics or expose database data.",
+            "Compare valid baseline and benign probe; an isolated 500 is not proof of SQL injection.")
+        if op.surface == "web":
+            add("WEB-REFLECT-"+field.lower(),"HTML reflection context for "+field,"Output encoding","medium",
+                {"replace_field":field,"value":"kalil-reflection-<b>test</b>"},
+                "Untrusted markup is safely encoded for its output context.",
+                "Inspect exact reflection and DOM context. Markup reflection alone is not confirmed XSS.")
         if ID_NAME_RE.search(field):
             add("FIELD-AUTHZ-"+field.lower(),"Object ownership for "+field,"Authorization","high",
                 {"replace_field":field,"value":"{{OTHER_TEST_USER_RESOURCE_ID}}"},
