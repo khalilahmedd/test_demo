@@ -10,7 +10,7 @@ from contextlib import contextmanager
 
 import jwt
 import psycopg
-from fastapi import Depends, FastAPI, Header, HTTPException, status
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
 
 DB_URL = os.environ["DATABASE_URL"]
@@ -23,7 +23,8 @@ if len(JWT_SIGNING_KEY) < 43:
     raise RuntimeError("JWT_SIGNING_KEY too short")
 JWT_ISSUER = "aegis-core-local"
 JWT_AUDIENCE = "aegis-core"
-TOKEN_MINUTES = 15
+TOKEN_MINUTES = 30
+SESSION_COOKIE = "__Host-kalisec_session"
 MAX_FAILURES = 5
 LOCK_SECONDS = 900
 _failed_attempts = 0
@@ -42,7 +43,7 @@ class LoginRequest(BaseModel):
 
 
 @app.post("/v1/auth/login")
-def login(payload: LoginRequest):
+def login(payload: LoginRequest, response: Response):
     global _failed_attempts, _locked_until
     now = time.monotonic()
     if now < _locked_until:
@@ -68,15 +69,30 @@ def login(payload: LoginRequest):
         "exp": issued + timedelta(minutes=TOKEN_MINUTES),
         "jti": str(uuid.uuid4()),
     }, JWT_SIGNING_KEY, algorithm="HS256")
+    response.set_cookie(
+        key=SESSION_COOKIE, value=token,
+        max_age=TOKEN_MINUTES * 60, httponly=True,
+        secure=True, samesite="strict", path="/",
+    )
+    response.headers["Cache-Control"] = "no-store"
     return {"access_token": token, "token_type": "bearer", "expires_in": TOKEN_MINUTES * 60}
 
 
-def identity(authorization: str = Header(default="")) -> dict:
-    if not authorization.startswith("Bearer "):
-        raise HTTPException(status_code=401, detail="Bearer token required")
+def identity(request: Request, authorization: str = Header(default="")) -> dict:
+    bearer = authorization[7:] if authorization.startswith("Bearer ") else None
+    cookie_token = request.cookies.get(SESSION_COOKIE)
+    token = bearer or cookie_token
+    if not token:
+        raise HTTPException(status_code=401, detail="Authentication required")
+    # Cookie authentication requires a same-origin request on state changes.
+    # Bearer requests are handled independently (not subject to browser CSRF).
+    if not bearer and request.method not in {"GET", "HEAD", "OPTIONS"}:
+        origin = request.headers.get("origin", "")
+        if origin != "https://kalisec.ashalholding.com" or request.headers.get("x-kalisec-request") != "1":
+            raise HTTPException(status_code=403, detail="Cross-origin or CSRF request blocked")
     try:
         claims = jwt.decode(
-            authorization[7:], JWT_SIGNING_KEY,
+            token, JWT_SIGNING_KEY,
             algorithms=["HS256"], issuer=JWT_ISSUER, audience=JWT_AUDIENCE,
             options={"require": ["iss", "aud", "sub", "iat", "nbf", "exp", "jti"]},
             leeway=10,
@@ -86,6 +102,19 @@ def identity(authorization: str = Header(default="")) -> dict:
     if claims.get("sub") != LOCAL_USERNAME or claims.get("aegis_org_id") != LOCAL_ORG_ID:
         raise HTTPException(status_code=401, detail="Invalid token subject")
     return claims
+
+
+@app.get("/v1/auth/session")
+def session_info(response: Response, claims: dict = Depends(identity)):
+    response.headers["Cache-Control"] = "no-store"
+    return {"authenticated": True, "username": claims["sub"], "expires_at": claims["exp"]}
+
+
+@app.post("/v1/auth/logout")
+def logout(response: Response):
+    response.delete_cookie(SESSION_COOKIE, path="/", secure=True, httponly=True, samesite="strict")
+    response.headers["Cache-Control"] = "no-store"
+    return {"signed_out": True}
 
 
 def tenant_context(claims: dict = Depends(identity)) -> tuple[str, str]:
