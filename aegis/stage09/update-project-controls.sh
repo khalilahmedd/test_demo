@@ -10,9 +10,12 @@ IMAGE=localhost/aegis/core:stage09-project-controls-v1
 ROOT=https://raw.githubusercontent.com/khalilahmedd/test_demo/kali-sec-installers/aegis
 TMP=$(mktemp -d)
 BACKUP="$HOME/kalisec-project-controls-backup-$(date +%Y%m%d-%H%M%S)"
+CREATED_BUILDER=0
 mkdir -p "$BACKUP"
 cleanup() {
-  kubectl -n "$NS" delete pod "$BUILDER" --ignore-not-found=true --wait=false >/dev/null 2>&1 || true
+  if [[ "$CREATED_BUILDER" == "1" ]]; then
+    kubectl -n "$NS" delete pod "$BUILDER" --ignore-not-found=true --wait=false >/dev/null 2>&1 || true
+  fi
   rm -rf "$TMP"
 }
 trap cleanup EXIT
@@ -43,6 +46,7 @@ if kubectl -n "$NS" get pod "$BUILDER" >/dev/null 2>&1; then
   exit 1
 fi
 kubectl -n "$NS" apply -f "$TMP/builder-pod.yaml"
+CREATED_BUILDER=1
 kubectl -n "$NS" wait --for=condition=Ready "pod/$BUILDER" --timeout=240s
 for i in $(seq 1 40); do
   if kubectl -n "$NS" exec "$BUILDER" -- docker info >/dev/null 2>&1; then break; fi
