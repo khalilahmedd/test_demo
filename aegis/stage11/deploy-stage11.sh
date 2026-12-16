@@ -7,7 +7,7 @@ NS=kalisec-core
 DATA_NS=kalisec-data
 BUILDER=kalil-stage11-image-builder
 BASE_IMAGE=localhost/aegis/core:stage10-blueprint-pg-v1
-NEW_IMAGE=localhost/aegis/core:stage11-blueprint-pg-v1
+NEW_IMAGE=localhost/aegis/core:stage11-delete-fix-v2
 REPO=https://raw.githubusercontent.com/khalilahmedd/test_demo/kali-sec-installers/aegis
 BK="$HOME/kalil-stage11-rollback-$(date +%Y%m%d-%H%M%S)"
 TMP=$(mktemp -d)
@@ -67,7 +67,7 @@ kubectl -n "$NS" cp "$TMP/Dockerfile" "$BUILDER:/workspace/Dockerfile"
 kubectl --request-timeout=30m -n "$NS" exec "$BUILDER" -- \
   docker build --network=none --pull=false -t "$NEW_IMAGE" /workspace
 kubectl --request-timeout=10m -n "$NS" exec "$BUILDER" -- sh -ec \
-  'docker save -o /tmp/kalil-stage11.tar localhost/aegis/core:stage11-blueprint-pg-v1 && ctr --address /host-containerd.sock -n k8s.io images import /tmp/kalil-stage11.tar'
+  'docker save -o /tmp/kalil-stage11.tar localhost/aegis/core:stage11-delete-fix-v2 && ctr --address /host-containerd.sock -n k8s.io images import /tmp/kalil-stage11.tar'
 
 # First deploy only backend, verify new routes before modifying user-facing interface.
 kubectl -n "$NS" set image deployment/aegis-core core="$NEW_IMAGE"
