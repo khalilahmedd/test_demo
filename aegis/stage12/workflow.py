@@ -46,6 +46,8 @@ def install_workflow(app):
     @app.post('/api/tests',status_code=201)
     def create_manual_test(payload:ManualTest,ctx:tuple[str,str]=Depends(tenant_context)):
         org,sub=ctx
+        if payload.status in ('PASS','FAIL') and len(payload.observed.strip()) < 10:
+            raise HTTPException(422,'PASS/FAIL requires a meaningful observed result or sanitized evidence reference')
         with scoped_connection(org) as conn:
             require_portal_role(conn,org,sub,write=True)
             with conn.cursor() as cur:
@@ -93,6 +95,8 @@ def install_workflow(app):
     def update_test(test_id:uuid.UUID,payload:TestUpdate,
                     ctx:tuple[str,str]=Depends(tenant_context)):
         org,sub=ctx
+        if payload.status in ('PASS','FAIL') and len(payload.observed.strip()) < 10:
+            raise HTTPException(422,'PASS/FAIL requires a meaningful observed result or sanitized evidence reference')
         with scoped_connection(org) as conn:
             require_portal_role(conn,org,sub,write=True)
             with conn.cursor() as cur:
@@ -140,6 +144,14 @@ def install_workflow(app):
         with scoped_connection(org) as conn:
             require_portal_role(conn,org,sub,write=True)
             with conn.cursor() as cur:
+                if payload.status=='Open':
+                    cur.execute("""SELECT length(btrim(description)) FROM assessment.findings
+                        WHERE organization_id=%s AND id=%s""",(org,finding_id))
+                    observed=cur.fetchone()
+                    if not observed:
+                        raise HTTPException(404,'Finding not found')
+                    if observed[0]<20:
+                        raise HTTPException(422,'Confirmed Open finding requires a substantive evidence summary')
                 cur.execute("""UPDATE assessment.findings SET status=%s,updated_at=now()
                     WHERE organization_id=%s AND id=%s RETURNING id::text""",
                     (payload.status,org,finding_id))
