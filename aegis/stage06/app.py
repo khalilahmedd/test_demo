@@ -229,7 +229,7 @@ def delete_project(project_id: uuid.UUID, ctx: tuple[str, str] = Depends(tenant_
             # Lock the specific project to prevent concurrent delete/create races.
             cur.execute("""
                 SELECT name FROM assessment.projects
-                WHERE organization_id=%s AND id=%s FOR UPDATE
+                WHERE organization_id=%s AND id=%s
             """, (org_id, project_id))
             project = cur.fetchone()
             if not project:
