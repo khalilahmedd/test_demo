@@ -1,0 +1,25 @@
+# Provision this Service only after a llama.cpp server pod with matching
+# app label and approved offline image exists. No model weights are downloaded.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kalisec-ai
+  labels:
+    app.kubernetes.io/part-of: kalil-sec
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: qwen3-inference
+  namespace: kalisec-ai
+  labels:
+    app.kubernetes.io/name: qwen3-inference
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: qwen3-inference
+  ports:
+    - name: http-internal
+      port: 8080
+      targetPort: 8080
+      protocol: TCP
