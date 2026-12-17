@@ -10,6 +10,7 @@ import json
 import os
 import re
 import socket
+import threading
 import uuid
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
@@ -27,6 +28,7 @@ ALLOWED_ENDPOINT = re.compile(
 MAX_OPERATIONS = 12
 MAX_CANDIDATES = 24
 MAX_RESPONSE_BYTES = 64_000
+INFERENCE_SLOT = threading.BoundedSemaphore(value=1)
 MAX_PROMPT_BYTES = 14_000
 VALID_PRIORITIES = {"critical", "high", "medium", "low", "informational"}
 VALID_CATEGORIES = {
@@ -105,10 +107,12 @@ def _call_qwen(operations):
     data = json.dumps(body).encode()
     request = Request(base + "/v1/chat/completions", data=data, method="POST",
                       headers={"Content-Type":"application/json","Accept":"application/json"})
+    if not INFERENCE_SLOT.acquire(blocking=False):
+        raise HTTPException(429, "Another Qwen3 reasoning job is already running")
     try:
         # Ignore HTTP_PROXY/HTTPS_PROXY from pod environment: inference must stay private.
         opener = build_opener(ProxyHandler({}))
-        with opener.open(request, timeout=95) as response:
+        with opener.open(request, timeout=300) as response:
             content = response.read(MAX_RESPONSE_BYTES + 1)
             if len(content) > MAX_RESPONSE_BYTES:
                 raise HTTPException(502, "Qwen3 output exceeded the response limit")
@@ -116,6 +120,8 @@ def _call_qwen(operations):
         raise HTTPException(502, "Private Qwen3 inference service returned an error") from ex
     except (URLError, TimeoutError, socket.timeout) as ex:
         raise HTTPException(503, "Private Qwen3 inference service unavailable") from ex
+    finally:
+        INFERENCE_SLOT.release()
     try:
         return _extract_response(json.loads(content))
     except (UnicodeDecodeError, json.JSONDecodeError) as ex:
