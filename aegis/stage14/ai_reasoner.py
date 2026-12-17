@@ -102,6 +102,7 @@ def _call_qwen(operations):
         "messages":[{"role":"system","content":SYSTEM_PROMPT},
                     {"role":"user","content":prompt}],
         "temperature":0.65,"top_p":0.9,"max_tokens":2800,"stream":False,
+        "chat_template_kwargs":{"enable_thinking":False},
         "response_format":{"type":"json_object"},
     }
     data = json.dumps(body).encode()
