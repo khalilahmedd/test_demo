@@ -8,7 +8,7 @@ NS=kalisec-core
 BUILDER=kalil-qwen-cpu-v4-builder
 EXPECTED_IMAGE=localhost/aegis/core:stage14-qwen3-batching-v3
 NEW_IMAGE=localhost/aegis/core:stage14-qwen3-cpu-v4
-SOURCE_COMMIT=d6df91786ea503ba188739d305f5e12619711638
+SOURCE_COMMIT=c50943d3fae8a8eb8c77417086c90545489f637f
 BASE="https://raw.githubusercontent.com/khalilahmedd/test_demo/$SOURCE_COMMIT/aegis"
 TMP=$(mktemp -d)
 BACKUP="$HOME/kalil-qwen-cpu-v4-backup-$(date +%Y%m%d-%H%M%S)"
@@ -78,7 +78,7 @@ if kubectl -n "$NS" get pod "$BUILDER" >/dev/null 2>&1; then
 fi
 
 echo "Downloading the pinned CPU patch sources..."
-for name in ai_reasoner.py app.js test_ai_reasoner.py wait_for_idle.py; do
+for name in ai_reasoner.py app.js test_ai_reasoner.py wait_for_idle.py test_planner_ui.js; do
   curl -fsSL --retry 2 --connect-timeout 20 --max-time 180 \
     "$BASE/stage15/cpu-v4/$name" -o "$TMP/$name"
 done
@@ -87,6 +87,7 @@ curl -fsSL --retry 2 --connect-timeout 20 --max-time 180 \
 python3 -m py_compile "$TMP/ai_reasoner.py" "$TMP/test_ai_reasoner.py" "$TMP/wait_for_idle.py"
 if command -v node >/dev/null 2>&1; then
   node --check "$TMP/app.js"
+  node "$TMP/test_planner_ui.js" "$TMP/app.js"
 fi
 sed -i "s/name: aegis-image-builder/name: $BUILDER/g" "$TMP/builder.yaml"
 
@@ -138,7 +139,7 @@ validate_core "$TMP/core.json"
 kubectl -n "$NS" get configmap kalisec-web-html -o json > "$TMP/web.json"
 kubectl -n "$NS" get ingress aegis-core -o json > "$TMP/ingress.json"
 python3 - "$TMP" "$BACKUP" "$NEW_IMAGE" <<'PY'
-import json, pathlib, sys
+import hashlib, json, pathlib, sys
 tmp, backup = map(pathlib.Path, sys.argv[1:3])
 new_image = sys.argv[3]
 core = json.loads((tmp / "core.json").read_text())
@@ -169,6 +170,7 @@ write(tmp, "web-patch.json", [
 write(tmp, "ingress-patch.json", {"metadata":{"annotations":{key:"600" for key in keys}}})
 (backup / "old-image").write_text(old_image + "\n")
 (backup / "new-image").write_text(new_image + "\n")
+(backup / "installed-web.sha256").write_text(hashlib.sha256(new_script.encode()).hexdigest())
 PY
 
 cat > "$BACKUP/ROLLBACK.sh" <<'ROLLBACK'
@@ -190,10 +192,34 @@ kubectl -n kalisec-core patch deployment aegis-core --type strategic \
 kubectl -n kalisec-core rollout status deployment/aegis-core --timeout=300s || task_failed=1
 kubectl -n kalisec-core patch ingress aegis-core --type merge \
   --patch-file "$TASK_BACKUP_DIR/ingress-rollback.json" || task_failed=1
-kubectl -n kalisec-core patch configmap kalisec-web-html --type merge \
-  --patch-file "$TASK_BACKUP_DIR/web-rollback.json" || task_failed=1
-kubectl -n kalisec-core rollout restart deployment/kalisec-web || task_failed=1
-kubectl -n kalisec-core rollout status deployment/kalisec-web --timeout=300s || task_failed=1
+# Compare the live web key before restoring, so a failed apply cannot overwrite
+# a different operator's app.js change.
+if python3 - "$TASK_BACKUP_DIR" <<'PYWEB'
+import hashlib, json, pathlib, subprocess, sys
+backup = pathlib.Path(sys.argv[1])
+old_script = json.loads((backup / "web-rollback.json").read_text())["data"]["app.js"]
+installed_hash = (backup / "installed-web.sha256").read_text().strip()
+resource = json.loads(subprocess.check_output(
+    ["kubectl","-n","kalisec-core","get","configmap","kalisec-web-html","-o","json"]))
+current = resource["data"]["app.js"]
+if current == old_script:
+    sys.exit(0)
+if hashlib.sha256(current.encode()).hexdigest() != installed_hash:
+    sys.exit("Web app.js was changed independently; automatic restoration skipped.")
+patch = [{"op":"test","path":"/data/app.js","value":current},
+         {"op":"replace","path":"/data/app.js","value":old_script}]
+subprocess.run(["kubectl","-n","kalisec-core","patch","configmap","kalisec-web-html",
+                "--type=json","--patch-file=/dev/stdin"],
+               input=json.dumps(patch).encode(), check=True)
+subprocess.run(["kubectl","-n","kalisec-core","rollout","restart","deployment/kalisec-web"], check=True)
+subprocess.run(["kubectl","-n","kalisec-core","rollout","status","deployment/kalisec-web",
+                "--timeout=300s"], check=True)
+PYWEB
+then
+  :
+else
+  task_failed=1
+fi
 exit "$task_failed"
 ROLLBACK
 chmod 700 "$BACKUP/ROLLBACK.sh"
