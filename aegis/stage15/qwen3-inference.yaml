@@ -1,0 +1,148 @@
+# KALIL/SEC Stage15 — private CPU-only Qwen3-32B inference.
+# Initial validation deployment. Never pull model weights at container startup.
+# Requires pre-staged /var/lib/kali-sec/ai/models/Qwen3-32B-Q4_K_M.gguf
+# and pre-imported official ghcr.io/ggml-org/llama.cpp:server image.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kalisec-ai
+  labels:
+    app.kubernetes.io/part-of: kalil-sec
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: qwen3-inference
+  namespace: kalisec-ai
+  labels:
+    app.kubernetes.io/name: qwen3-inference
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: qwen3-inference
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: qwen3-inference
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector:
+        kubernetes.io/hostname: lts-worker-01.ad.ashalholding.com
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: llama-server
+        image: ghcr.io/ggml-org/llama.cpp:server
+        imagePullPolicy: Never
+        args:
+        - --model
+        - /models/Qwen3-32B-Q4_K_M.gguf
+        - --alias
+        - Qwen3-32B
+        - --host
+        - 0.0.0.0
+        - --port
+        - "8080"
+        - --ctx-size
+        - "8192"
+        - --threads
+        - "20"
+        - --threads-batch
+        - "20"
+        - --parallel
+        - "1"
+        - --jinja
+        ports:
+        - name: http
+          containerPort: 8080
+          protocol: TCP
+        resources:
+          requests:
+            cpu: "16"
+            memory: 40Gi
+          limits:
+            cpu: "24"
+            memory: 64Gi
+        startupProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 15
+          failureThreshold: 80
+          timeoutSeconds: 5
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 15
+          failureThreshold: 5
+          timeoutSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 30
+          failureThreshold: 4
+          timeoutSeconds: 5
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: ["ALL"]
+        volumeMounts:
+        - name: model-files
+          mountPath: /models
+          readOnly: true
+        - name: tmp
+          mountPath: /tmp
+      volumes:
+      - name: model-files
+        hostPath:
+          path: /var/lib/kali-sec/ai/models
+          type: Directory
+      - name: tmp
+        emptyDir:
+          sizeLimit: 2Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: qwen3-inference
+  namespace: kalisec-ai
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: qwen3-inference
+  ports:
+  - name: http
+    port: 8080
+    targetPort: http
+    protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: qwen3-inference-ingress
+  namespace: kalisec-ai
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: qwen3-inference
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kalisec-core
+    ports:
+    - protocol: TCP
+      port: 8080
