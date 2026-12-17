@@ -90,6 +90,21 @@ class GatewayTests(unittest.TestCase):
                     self.assertEqual(cm.exception.status_code, 504)
                 self.assert_released_once()
 
+    def test_read_timeout_is_504_and_releases(self):
+        class SlowResponse(Response):
+            def read(self, limit):
+                raise socket.timeout("fixture read timeout")
+        with patch.object(gateway, "build_opener") as factory:
+            factory.return_value.open.return_value = SlowResponse(wire_response())
+            with self.assertRaises(HTTPException) as cm:
+                gateway._call_qwen(OPS)
+            self.assertEqual(cm.exception.status_code, 504)
+        self.assert_released_once()
+
+    def test_one_operation_final_batch_is_valid(self):
+        mapping = {OPS[0]["operation_id"]: OPS[0]}
+        self.assertEqual(len(gateway._validate_batch([candidate(OPS[0])], mapping)), 1)
+
     def test_connection_failure_is_503_and_releases(self):
         with patch.object(gateway, "build_opener") as factory:
             factory.return_value.open.side_effect = URLError(ConnectionRefusedError("fixture"))
