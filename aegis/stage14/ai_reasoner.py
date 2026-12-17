@@ -66,9 +66,9 @@ def _settings():
 
 def _sanitized_path(path):
     # Do not expose raw path identifiers to the model.
-    path = re.sub(r"(?i)[0-9a-f]{8}-[0-9a-f-]{27,}", "{id}", str(path))
+    path = re.sub(r"[?#].*$", "", str(path))
+    path = re.sub(r"(?i)[0-9a-f]{8}-[0-9a-f-]{27,}", "{id}", path)
     path = re.sub(r"/[0-9]{3,}(?=/|$)", "/{id}", path)
-    path = re.sub(r"[?#].*$", "", path)
     return path[:240]
 
 
