@@ -13,7 +13,7 @@ import socket
 import uuid
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
-from urllib.request import Request, urlopen
+from urllib.request import Request, build_opener, ProxyHandler
 
 from fastapi import Depends, HTTPException
 from psycopg.types.json import Jsonb
@@ -106,14 +106,16 @@ def _call_qwen(operations):
     request = Request(base + "/v1/chat/completions", data=data, method="POST",
                       headers={"Content-Type":"application/json","Accept":"application/json"})
     try:
-        with urlopen(request, timeout=95) as response:
+        # Ignore HTTP_PROXY/HTTPS_PROXY from pod environment: inference must stay private.
+        opener = build_opener(ProxyHandler({}))
+        with opener.open(request, timeout=95) as response:
             content = response.read(MAX_RESPONSE_BYTES + 1)
             if len(content) > MAX_RESPONSE_BYTES:
                 raise HTTPException(502, "Qwen3 output exceeded the response limit")
-    except (URLError, TimeoutError, socket.timeout) as ex:
-        raise HTTPException(503, "Private Qwen3 inference service unavailable") from ex
     except HTTPError as ex:
         raise HTTPException(502, "Private Qwen3 inference service returned an error") from ex
+    except (URLError, TimeoutError, socket.timeout) as ex:
+        raise HTTPException(503, "Private Qwen3 inference service unavailable") from ex
     try:
         return _extract_response(json.loads(content))
     except (UnicodeDecodeError, json.JSONDecodeError) as ex:
