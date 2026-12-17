@@ -168,7 +168,38 @@ async function handleAction(el){const act=el.dataset.action;if(act==='delete-ass
   showToast('Assessment deleted');await route('Assessments');return;
 }
 if(KALIL_PENDING.has(act)){showToast('This workflow requires the next PostgreSQL integration stage. No operation was performed.',true);return;}
-switch(act){case 'navigate':await route(el.dataset.page);break;case 'open-assessment':await route('Assessment Detail',el.dataset.id);break;case 'new-assessment':openNewAssessment();break;case 'register-app':await openRegisterApplication(el.dataset.type||'rest',el.dataset.assessmentId||'');break;case 'close-modal':closeModal();break;case 'import-file':await openImport(el.dataset.id);break;case 'passive-inspect':openPassiveInspect(el.dataset.id);break;case 'passive-select':await selectPassive();break;case 'ai-generate':{const id=el.dataset.id||S.planAssessmentId;const result=await api('/api/assessments/'+encodeURIComponent(id)+'/ai-plan','POST');S.planAssessmentId=id;showToast(`Qwen3 suggested ${result.generated} candidates (${result.added} new; ${result.discarded} rejected). No requests executed.`);await route('AI Planner');break;}case 'generate-plan':{const id=el.dataset.id||S.planAssessmentId;const result=await api(`/api/assessments/${encodeURIComponent(id)}/plan`,'POST');S.planAssessmentId=id;showToast(`${result.added} new candidate(s) suggested. No requests executed.`);await route('AI Planner');break;}case 'planner-select':await plannerSelect();break;case 'view-candidate':{const caseInfo=(S.planCandidates||[]).find(x=>x.id===el.dataset.id);if(!caseInfo)throw Error('Candidate not found');const details=JSON.stringify({baseline:caseInfo.baseline,variation:caseInfo.variation,expected:caseInfo.expected_secure_behavior,verification:caseInfo.verification,prerequisites:caseInfo.prerequisites,execution_state:caseInfo.execution_state},null,2);showModal(modalHeader('Proposed payload and baseline',caseInfo.title)+`<div class="notice info">Review only. This variation has not been executed.</div><pre style="overflow:auto;white-space:pre-wrap;max-height:55vh">${esc(details)}</pre><div class="modal-actions"><button type="button" class="btn" data-action="close-modal">Close</button></div>`);break;}case 'new-manual-test':await openNewManualTest(el.dataset.id);break;case 'edit-test':await openEditTest(el.dataset.id);break;case 'add-finding':openNewFinding(el.dataset.id||'');break;case 'update-knowledge':openUpdateKnowledge();break;case 'download-report':await downloadReport(el.dataset.id);break;case 'burp-import':await burpImport();break;case 'load-demo':{const r=await api('/api/demo/load','POST');showToast(r.message);await route('Dashboard');break;}case 'sample-bundle':{const r=await fetch('/sample-knowledge-bundle.json');const t=await r.text();downloadText('sample-knowledge-bundle.json',t);showToast('Example offline bundle downloaded.');break;}}}
+switch(act){case 'navigate':await route(el.dataset.page);break;case 'open-assessment':await route('Assessment Detail',el.dataset.id);break;case 'new-assessment':openNewAssessment();break;case 'register-app':await openRegisterApplication(el.dataset.type||'rest',el.dataset.assessmentId||'');break;case 'close-modal':closeModal();break;case 'import-file':await openImport(el.dataset.id);break;case 'passive-inspect':openPassiveInspect(el.dataset.id);break;case 'passive-select':await selectPassive();break;case 'ai-generate':{
+  const id=el.dataset.id||S.planAssessmentId;
+  if(S.aiPlanning)throw Error('Qwen3 planning is already running in this browser.');
+  S.aiPlanning=true;
+  const label=el.textContent;
+  el.disabled=true;
+  let offset=0,generated=0,added=0,discarded=0,batches=0;
+  try{
+    while(true){
+      el.textContent='Qwen3 planning — operation '+offset+'...';
+      const result=await api('/api/assessments/'+encodeURIComponent(id)+'/ai-plan?offset='+offset,'POST');
+      generated+=result.generated;
+      added+=result.added;
+      discarded+=result.discarded;
+      batches++;
+      if(result.next_offset==null)break;
+      if(result.next_offset<=offset||batches>=20)throw Error('Stopped planning: invalid cursor or maximum batch count reached');
+      offset=result.next_offset;
+      el.textContent='Qwen3 planning '+result.processed_operations+'/'+result.total_operations+' operations...';
+    }
+    S.planAssessmentId=id;
+    showToast(`Qwen3 completed ${batches} batch(es): ${generated} candidates (${added} new, ${discarded} rejected). No requests executed.`);
+    await route('AI Planner');
+  }catch(err){
+    throw Error(`AI planning stopped after ${batches} complete batch(es); saved candidates were preserved. ${err.message}`);
+  }finally{
+    S.aiPlanning=false;
+    el.disabled=false;
+    el.textContent=label;
+  }
+  break;
+}case 'generate-plan':{const id=el.dataset.id||S.planAssessmentId;const result=await api(`/api/assessments/${encodeURIComponent(id)}/plan`,'POST');S.planAssessmentId=id;showToast(`${result.added} new candidate(s) suggested. No requests executed.`);await route('AI Planner');break;}case 'planner-select':await plannerSelect();break;case 'view-candidate':{const caseInfo=(S.planCandidates||[]).find(x=>x.id===el.dataset.id);if(!caseInfo)throw Error('Candidate not found');const details=JSON.stringify({baseline:caseInfo.baseline,variation:caseInfo.variation,expected:caseInfo.expected_secure_behavior,verification:caseInfo.verification,prerequisites:caseInfo.prerequisites,execution_state:caseInfo.execution_state},null,2);showModal(modalHeader('Proposed payload and baseline',caseInfo.title)+`<div class="notice info">Review only. This variation has not been executed.</div><pre style="overflow:auto;white-space:pre-wrap;max-height:55vh">${esc(details)}</pre><div class="modal-actions"><button type="button" class="btn" data-action="close-modal">Close</button></div>`);break;}case 'new-manual-test':await openNewManualTest(el.dataset.id);break;case 'edit-test':await openEditTest(el.dataset.id);break;case 'add-finding':openNewFinding(el.dataset.id||'');break;case 'update-knowledge':openUpdateKnowledge();break;case 'download-report':await downloadReport(el.dataset.id);break;case 'burp-import':await burpImport();break;case 'load-demo':{const r=await api('/api/demo/load','POST');showToast(r.message);await route('Dashboard');break;}case 'sample-bundle':{const r=await fetch('/sample-knowledge-bundle.json');const t=await r.text();downloadText('sample-knowledge-bundle.json',t);showToast('Example offline bundle downloaded.');break;}}}
 
 document.addEventListener('click',e=>{const el=e.target.closest('[data-action]');if(el){e.preventDefault();handleAction(el).catch(ex=>showToast(ex.message,true));}else if(e.target.id==='modal-layer'){closeModal()}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal();if(e.key==='Enter'&&e.target.matches('[role="button"][data-action]')){e.preventDefault();handleAction(e.target).catch(ex=>showToast(ex.message,true));}});
