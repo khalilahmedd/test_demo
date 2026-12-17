@@ -16,7 +16,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, build_opener, ProxyHandler
 
-from fastapi import Depends, HTTPException
+from fastapi import Depends, HTTPException, Query
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
@@ -26,6 +26,7 @@ ALLOWED_ENDPOINT = re.compile(
     r"^http://qwen3-inference\.kalisec-ai\.svc\.cluster\.local:8080$"
 )
 MAX_OPERATIONS = 12
+MAX_ASSESSMENT_OPERATIONS = 240
 MAX_CANDIDATES = 24
 MAX_RESPONSE_BYTES = 64_000
 INFERENCE_SLOT = threading.BoundedSemaphore(value=1)
@@ -188,6 +189,7 @@ def install_ai(app):
 
     @app.post("/api/assessments/{assessment_id}/ai-plan")
     def create_ai_plan(assessment_id:uuid.UUID,
+                       offset:int=Query(default=0,ge=0,le=MAX_ASSESSMENT_OPERATIONS),
                        ctx:tuple[str,str]=Depends(tenant_context)):
         org,subject=ctx
         _settings()
@@ -196,19 +198,31 @@ def install_ai(app):
             with conn.cursor() as cur:
                 cur.execute("""SELECT EXISTS(SELECT 1 FROM assessment.projects
                             WHERE organization_id=%s AND id=%s)""",(org,assessment_id))
-                if not cur.fetchone():
+                if not cur.fetchone()[0]:
                     raise HTTPException(404, "Assessment not found")
+                cur.execute("""SELECT count(*)
+                    FROM assessment.operations o JOIN assessment.applications a
+                    ON a.organization_id=o.organization_id AND a.id=o.application_id
+                    WHERE o.organization_id=%s AND a.project_id=%s""",(org,assessment_id))
+                total_operations=cur.fetchone()[0]
+                if total_operations > MAX_ASSESSMENT_OPERATIONS:
+                    raise HTTPException(422,
+                        "Assessment is larger than 240 operations. Split into application-scoped assessments.")
                 cur.execute("""SELECT o.id::text,o.application_id::text,o.method,
                        o.path,o.operation_name,o.surface
                     FROM assessment.operations o JOIN assessment.applications a
                        ON a.organization_id=o.organization_id AND a.id=o.application_id
                     WHERE o.organization_id=%s AND a.project_id=%s
-                    ORDER BY o.created_at LIMIT %s""",(org,assessment_id,MAX_OPERATIONS+1))
+                    ORDER BY o.created_at,o.id LIMIT %s OFFSET %s""",
+                    (org,assessment_id,MAX_OPERATIONS,offset))
                 source = cur.fetchall()
-                if not source:
+                if not total_operations:
                     raise HTTPException(409,"Import an API or web inventory before requesting AI reasoning")
-                if len(source)>MAX_OPERATIONS:
-                    raise HTTPException(422,"Select at most 12 operations per Qwen3 planning batch")
+                if not source:
+                    return {"source":"qwen3-32b","generated":0,"added":0,"discarded":0,
+                            "batch_operations":0,"total_operations":total_operations,
+                            "processed_operations":total_operations,"next_offset":None,
+                            "state":"draft_not_executed","execution_enabled":False}
         operations=[{"operation_id":x[0],"application_id":x[1],"method":x[2],
                      "path":_sanitized_path(x[3]),"name":_sanitize_name(x[4]),
                      "surface":x[5]} for x in source]
@@ -249,6 +263,10 @@ def install_ai(app):
                     if cur.fetchone():
                         added+=1
                 portal_audit(cur,org,subject,"ai.plan.generated",str(assessment_id))
+        processed=min(offset+len(source),total_operations)
         return {"source":"qwen3-32b","generated":len(reviewed),"added":added,
                 "discarded":len(suggestions)-len(reviewed),
+                "batch_operations":len(source),"total_operations":total_operations,
+                "processed_operations":processed,
+                "next_offset":processed if processed<total_operations else None,
                 "state":"draft_not_executed","execution_enabled":False}
