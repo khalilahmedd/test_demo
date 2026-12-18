@@ -1,0 +1,82 @@
+{
+  "application": "Fictional demo application",
+  "coverage": {
+    "excluded": [],
+    "files_analyzed": 2,
+    "files_total": 2,
+    "languages": [
+      "py"
+    ],
+    "limitations": [
+      "Imported against a pinned Archify contract profile; producer execution and version have not been independently verified.",
+      "Snapshot identity is a producer assertion. Artifact SHA-256 values bind the exact imported JSON bytes; they do not authenticate the analyzer.",
+      "Static import relationships do not establish runtime reachability, enforced permissions, completed tests or confirmed vulnerabilities.",
+      "Files total counts captured files only. Pre-enumeration exclusions and other repository languages are not measured by this two-file bundle.",
+      "Each relationship shows one checked captured import sample. Aggregate weights and additional samples remain in the original artifacts.",
+      "Module source lines are unknown. Empty module paths use a captured entry-file path for navigation; no source path is opened during import.",
+      "Capture time records KALIL import time; the source extraction timestamp was not provided by these artifacts.",
+      "Source excerpts were omitted. KALIL retains source pointers and artifact digests only in this normalized snapshot.",
+      "Working-tree identity uses its captured snapshot digest; a contextual Git revision is not presented as the analyzed contents."
+    ]
+  },
+  "edges": [
+    {
+      "evidence": "static",
+      "id": "import-1d2e7aa2af1be9fce06f8b17fdf55bba",
+      "kind": "imports",
+      "line": 2,
+      "path": "demo/api/handler.py",
+      "source": "demo-api",
+      "target": "demo-service"
+    }
+  ],
+  "generator": {
+    "name": "kalisec-archify-json-importer",
+    "version": "1.0.0"
+  },
+  "nodes": [
+    {
+      "end_line": null,
+      "evidence": "static",
+      "id": "demo-api",
+      "kind": "module",
+      "label": "Fictional demo API module",
+      "language": "py",
+      "line": null,
+      "path": "demo/api"
+    },
+    {
+      "end_line": null,
+      "evidence": "static",
+      "id": "demo-service",
+      "kind": "module",
+      "label": "Fictional greeting module",
+      "language": "py",
+      "line": null,
+      "path": "demo/service"
+    }
+  ],
+  "schema_version": "kalisec.architecture.v1",
+  "source": {
+    "artifact_sha256s": {
+      "module_graph": "154f8e3e3c605b8919b5bc173f03a0ecb928b860c603b61fb52ad4fd90efd08b",
+      "raw_facts": "44b849e5659f3408022f27994e7c0c8c1d85c38cdefc981c3c4b70280291cd7b"
+    },
+    "captured_at": "2026-12-18T14:50:45Z",
+    "kind": "local_snapshot",
+    "label": "Synthetic Archify-shaped fixture; no analyzer or target executed",
+    "provenance": {
+      "adapter": "synthetic-fixture; no analyzer executed",
+      "adapter_revision": 1,
+      "base_revision": null,
+      "language": "py",
+      "producer": "Archify Code Analysis (imported assertion)",
+      "profile_commit": "9b6e48080b068dd8962a176d871bd0e0bbcc152e",
+      "revision": null,
+      "root": ".",
+      "snapshot_id": "1111111111111111111111111111111111111111111111111111111111111111",
+      "source_kind": "working-tree"
+    },
+    "revision": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+  }
+}

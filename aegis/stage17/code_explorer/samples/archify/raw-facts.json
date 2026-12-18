@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "repository": {
+    "root": ".",
+    "revision": null,
+    "baseRevision": null,
+    "sourceKind": "working-tree",
+    "snapshotId": "1111111111111111111111111111111111111111111111111111111111111111",
+    "url": null,
+    "language": "py",
+    "adapter": "synthetic-fixture; no analyzer executed",
+    "adapterRevision": 1
+  },
+  "files": [
+    {
+      "path": "demo/api/handler.py",
+      "sourceText": "# SYNTHETIC FIXTURE - no deployed application\nfrom demo.service.greeting import greeting\n\ndef handle():\n    return greeting()\n",
+      "loc": 5,
+      "role": "source"
+    },
+    {
+      "path": "demo/service/greeting.py",
+      "sourceText": "# SYNTHETIC FIXTURE - no deployed application\ndef greeting():\n    return \"fictional hello\"\n",
+      "loc": 3,
+      "role": "source"
+    }
+  ],
+  "imports": [
+    {
+      "from": "demo/api/handler.py",
+      "to": "demo/service/greeting.py",
+      "specifier": "demo.service.greeting",
+      "kind": "static",
+      "line": 2,
+      "resolved": true,
+      "names": ["greeting"]
+    }
+  ],
+  "symbols": [],
+  "calls": [],
+  "parse_errors": [],
+  "unresolved": {"external": 0, "outside": 0, "unknown": 0, "opaque": 0}
+}
