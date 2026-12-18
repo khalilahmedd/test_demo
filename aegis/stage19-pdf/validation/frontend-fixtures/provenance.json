@@ -1,0 +1,14 @@
+{
+  "code_explorer.js": {
+    "sha256": "455bdfc41eae56d8fa475fa3d4fe198c3b7137d13fbd97a7fefa95113ca04879",
+    "source": "aegis-stage18/integration/code_explorer.js"
+  },
+  "source_intake.js": {
+    "sha256": "bee800aef8278c2be19260492969b9c4cca50645787a85c3254d3eaec25c07d2",
+    "source": "aegis-stage18/source_intake/source_intake.js"
+  },
+  "assessment_context.js": {
+    "sha256": "04b5c49369f7ee33207a80ce7fef1c4278e6602bdfb2157025527d6432a6f11a",
+    "source": "aegis-stage19/assessment_context/assessment_context.js"
+  }
+}
