@@ -26,6 +26,7 @@
     "code_explorer/test_import_archify.py": "8fd4648b4957ec7da598ea1f36066550c359ea1cab9c3d3ef9ccd3402ad50f7d",
     "code_explorer/wait_for_idle.py": "c9f6ab28f2ae6469861926fb3af4626f39f9d2d2e5df60bd4c311b124f836a03",
     "install-code-explorer-v1.sh": "a48267f80d681decffcf22707078ec8b3d190ab364ac7574179ffef5f8feb4a4",
-    "verify-package.py": "dad0a515ec62c72fc11fdc88b3217248cbcdbee9802d05b5dfaac20327540a3b"
+    "verify-package.py": "dad0a515ec62c72fc11fdc88b3217248cbcdbee9802d05b5dfaac20327540a3b",
+    "install-from-github.sh": "c77545ddf8143b63f94d84c889d92cf88df60bf3a11094bcbbf2dde8171495a4"
   }
 }
