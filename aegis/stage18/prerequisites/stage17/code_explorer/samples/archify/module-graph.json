@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "repository": {
+    "root": ".",
+    "revision": null,
+    "baseRevision": null,
+    "sourceKind": "working-tree",
+    "snapshotId": "1111111111111111111111111111111111111111111111111111111111111111",
+    "url": null,
+    "language": "py",
+    "adapter": "synthetic-fixture; no analyzer executed",
+    "adapterRevision": 1
+  },
+  "grouping": {"depth": 2, "packageBoundaries": false, "groups": []},
+  "excluded": {"roles": ["test", "generated"], "files": 0},
+  "modules": [
+    {
+      "id": "demo-api",
+      "label": "Fictional demo API module",
+      "path": "demo/api",
+      "files": 1,
+      "loc": 5,
+      "fanIn": 0,
+      "fanOut": 1,
+      "instability": 1,
+      "entry": ["demo/api/handler.py"]
+    },
+    {
+      "id": "demo-service",
+      "label": "Fictional greeting module",
+      "path": "demo/service",
+      "files": 1,
+      "loc": 3,
+      "fanIn": 1,
+      "fanOut": 0,
+      "instability": 0,
+      "entry": ["demo/service/greeting.py"]
+    }
+  ],
+  "fileModules": {
+    "demo/api/handler.py": "demo-api",
+    "demo/service/greeting.py": "demo-service"
+  },
+  "edges": [
+    {
+      "from": "demo-api",
+      "to": "demo-service",
+      "weight": 1,
+      "kinds": {"eager": 1, "static": 1},
+      "evidence": [{"file": "demo/api/handler.py", "line": 2, "to": "demo/service/greeting.py"}]
+    }
+  ],
+  "unresolved": {"external": 0, "outside": 0, "unknown": 0, "opaque": 0}
+}

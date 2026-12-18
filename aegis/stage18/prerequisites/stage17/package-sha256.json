@@ -1,0 +1,32 @@
+{
+  "format": "kalisec-package-v1",
+  "release": "stage17-code-explorer-v1",
+  "files": {
+    "README.md": "e99962dc51df4fb181f7dc9cc95a35040850c152df564ab35951063166f5178e",
+    "code_explorer/V006__code_explorer.sql": "7972776afcd30e0f43cc610da2b15a79d9f3b51870c8aa4231d021a282a1b77a",
+    "code_explorer/architecture_qwen.py": "3b4ff6235c29a874c493892cf038ccd1945ca738cc6c88a22afd2454d54cf6f9",
+    "code_explorer/code_explorer.js": "2fd5d930ef3491eb0f2253db7e02d5a6b5c6ba81c9daae16504b83435836d866",
+    "code_explorer/code_explorer.py": "7082012c93b26c58c1dfd63a2b1c7a9eabe14a741587bf99670c8bf2f7f1b48a",
+    "code_explorer/contract.md": "3a8154f10199a7f1295c782e6a41a2f0ef5c6df9efd000ba77e37592f2f3037d",
+    "code_explorer/deploy_code_explorer.py": "d3610e3c11912eddf1acc48830e63de4b7f7a718974c528f7fdadde01130403c",
+    "code_explorer/import_archify.py": "f602c431eaa3141e4b9f3fbccd2cccfc391b86f1906ec78967be823082b04c37",
+    "code_explorer/patch_app.py": "612989c5e371e15b802f512d753c2fb23e7f78fc7b752a0dc59c67d5fd3e0a57",
+    "code_explorer/preview.html": "6e9ba57647004a468a01c416e2db947c14fb9410b3817e14e45fc4a8be5c4ecb",
+    "code_explorer/rollback_code_explorer.py": "0a985837e96fa04907a15d5f30c4cef8674da0da378760ab0bcd86135fcb5c37",
+    "code_explorer/samples/archify/module-graph.json": "154f8e3e3c605b8919b5bc173f03a0ecb928b860c603b61fb52ad4fd90efd08b",
+    "code_explorer/samples/archify/raw-facts.json": "44b849e5659f3408022f27994e7c0c8c1d85c38cdefc981c3c4b70280291cd7b",
+    "code_explorer/samples/sample-architecture.json": "00b1fe70205378b97ce075c204bf74222514eacb9a9959fd4f90f0379d031334",
+    "code_explorer/smoke_code_explorer.py": "7f1a972dcfd8bc26e8fc1bf9b15bf8bfcdf669fcf2e7c0a6c49d325da8c01784",
+    "code_explorer/test_architecture_qwen.py": "a1c547ad1803426894b6aafe17ebf5913f0505c9d3a1fc810c7767baa2b1e586",
+    "code_explorer/test_architecture_qwen_route.py": "f943854161beb1839a8240a318982f72f42c11f5dc16f63f71f5ecf63ffc9f24",
+    "code_explorer/test_code_explorer.js": "77fca3125d51d317c7e14fe90898d24272c320d6e35831d669eb3690793845af",
+    "code_explorer/test_code_explorer.py": "13fc054be47725c8b067a131ac3e1218affec56589d0f23235995a308de31ab1",
+    "code_explorer/test_code_explorer_rls.mjs": "f8642dc4693d378478e6df3b76042acb099d1b413a48516b1a9b64bd07ab6f5b",
+    "code_explorer/test_deploy_code_explorer.py": "8ceda3a2a203fd59315e9149133edf2744f38c420965914771c4bdd1c00fe49f",
+    "code_explorer/test_import_archify.py": "8fd4648b4957ec7da598ea1f36066550c359ea1cab9c3d3ef9ccd3402ad50f7d",
+    "code_explorer/wait_for_idle.py": "c9f6ab28f2ae6469861926fb3af4626f39f9d2d2e5df60bd4c311b124f836a03",
+    "install-code-explorer-v1.sh": "a48267f80d681decffcf22707078ec8b3d190ab364ac7574179ffef5f8feb4a4",
+    "verify-package.py": "dad0a515ec62c72fc11fdc88b3217248cbcdbee9802d05b5dfaac20327540a3b",
+    "install-from-github.sh": "c77545ddf8143b63f94d84c889d92cf88df60bf3a11094bcbbf2dde8171495a4"
+  }
+}

@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; font-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>KALIL/SEC — Code Explorer local preview</title>
+  <style>
+    *{box-sizing:border-box}body{margin:0;background:#06131d;color:#d9eaf3;font:14px system-ui,sans-serif}button,input,select,textarea{font:inherit}button{cursor:pointer}button:disabled{opacity:.5;cursor:default}a{color:#7ae0ed}.shell{display:grid;grid-template-columns:210px 1fr;min-height:100vh}.sidebar{padding:25px 17px;background:#071925;border-right:1px solid #203b4c}.logo{font-size:23px;font-weight:800;margin:6px 10px 8px}.logo em{font-style:normal;color:#4ad8e8}.sidebar p{color:#92acbc;font-size:10px;letter-spacing:2px;margin:0 10px 35px}.nav-item{width:100%;text-align:left;border:1px solid transparent;border-radius:7px;padding:13px 11px;background:none;color:#a7c3d1;margin:5px 0}.nav-item.active{background:#143a50;border-color:#31738a;color:#e2faff}.content{min-width:0}.topbar{border-bottom:1px solid #233e50;padding:20px 28px;display:flex;justify-content:space-between;color:#a7c8d6}.preview-banner{padding:10px 28px;background:#15343a;color:#b9e3dc;font-size:12px;border-bottom:1px solid #2c5759}main{padding:28px;max-width:1850px;margin:auto}.page-heading{display:flex;justify-content:space-between;gap:22px;margin-bottom:24px;align-items:center}.page-heading h1{font-size:26px}.page-heading p{color:#98b4c4;font-size:12px;line-height:1.8}.eyebrow{font-size:10px;letter-spacing:2px;color:#5addec;font-weight:700}.page-actions{display:flex;gap:8px;flex-wrap:wrap}.btn{display:inline-flex;align-items:center;justify-content:center;border:1px solid #315166;border-radius:7px;padding:10px 14px;background:#122c3d;color:#cae0ec;font-size:12px;white-space:nowrap}.btn.primary{background:#087ca2;border-color:#2caecb;color:#fff}.btn.small{padding:8px 11px;font-size:11px}.panel{border:1px solid #264354;border-radius:12px;background:#0b1e2a}.field{margin:16px 0}.field-label{display:block;color:#acc7d5;font-size:11px;margin-bottom:8px}.form-control{width:100%;border:1px solid #345669;border-radius:6px;background:#0a1c29;color:#d0e7f1;padding:10px;font-size:12px}.form-control:focus{outline:2px solid #2bb4ca;outline-offset:2px}.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.tiny{font-size:10px;color:#8eafbd}.smallline{font-size:12px;line-height:1.7;color:#9bbac8}.hidden{display:none!important}.modal-layer{position:fixed;inset:0;background:#020b12c9;display:flex;justify-content:center;align-items:center;padding:25px;z-index:10;backdrop-filter:blur(5px)}.modal{width:620px;max-width:100%;max-height:92vh;overflow:auto;background:#0d2637;border:1px solid #3c667a;border-radius:14px;padding:26px}.modal-header{display:flex;align-items:start;justify-content:space-between;gap:20px}.modal-header h2{font-size:21px;margin:0 0 9px}.modal-header p{font-size:11px;color:#91b2c3;margin:0 0 12px}.modal-close{background:#112c3e;color:#bfe5ef;border:1px solid #3e6174;border-radius:6px;padding:4px 10px}.modal-actions{display:flex;gap:10px;justify-content:end;margin-top:24px}.toast{position:fixed;bottom:24px;right:25px;background:#174536;color:#d8f7eb;border:1px solid #438b6b;padding:16px;border-radius:8px;max-width:460px;z-index:20}.toast.error{background:#452632;border-color:#b0617b;color:#f0d6e1}@media(max-width:900px){.shell{grid-template-columns:1fr}.sidebar{display:none}.page-heading{align-items:start;flex-direction:column}main{padding:16px}.topbar{padding:16px}.form-grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <div class="shell"><aside class="sidebar"><div class="logo">KALIL<em>/SEC</em></div><p>SECURITY INTELLIGENCE</p><nav id="nav" aria-label="Preview navigation"></nav></aside>
+  <div class="content"><header class="topbar"><strong id="page-crumb">Code Explorer</strong><span>Private workspace · local preview</span></header>
+  <div class="preview-banner">Fictional sample data. Changes are held in this browser tab and disappear on reload. No network requests or model calls.</div>
+  <main id="main-content"></main></div></div>
+  <div id="modal-layer" class="modal-layer hidden"></div><div id="toast" class="toast hidden" role="status"></div>
+  <script>
+    'use strict';
+    const S = {page:'Code Explorer',assessmentId:null};
+    const NAV = [['Applications','layers'],['Knowledge Base','book']];
+    const sampleApp='fc656d9f-138c-477a-98cc-7a4f37ca6c63';
+    const sampleSnapshot='2ba5e6fa-58c6-47bf-a51f-05f67e29f74b';
+    function esc(value){return String(value==null?'':value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+    function refreshNav(){document.getElementById('nav').innerHTML=NAV.map(x=>'<button class="nav-item '+(S.page===x[0]?'active':'')+'" data-page="'+esc(x[0])+'">'+esc(x[0])+'</button>').join('');document.getElementById('page-crumb').textContent=S.page;}
+    async function route(page){S.page=page;refreshNav();document.getElementById('main-content').innerHTML='<h1>'+esc(page)+'</h1><p class="smallline">This isolated preview includes the Code Explorer only. Existing portal screens are unchanged in the integration package.</p><button class="btn" data-page="Code Explorer">Open Code Explorer</button>';}
+    function modalHeader(title,subtitle){return '<div class="modal-header"><div><h2>'+esc(title)+'</h2><p>'+esc(subtitle)+'</p></div><button class="modal-close" data-action="close-modal" aria-label="Close">×</button></div>';}
+    function showModal(content){const root=document.getElementById('modal-layer');root.innerHTML='<div class="modal" role="dialog" aria-modal="true">'+content+'</div>';root.classList.remove('hidden');root.querySelector('input,select,textarea')?.focus();}
+    function closeModal(){const root=document.getElementById('modal-layer');root.classList.add('hidden');root.innerHTML='';}
+    let toastTimer;function showToast(message,error){const root=document.getElementById('toast');root.textContent=message;root.className='toast'+(error?' error':'');clearTimeout(toastTimer);toastTimer=setTimeout(()=>root.classList.add('hidden'),4500);}
+    function downloadText(name,text,type){const url=URL.createObjectURL(new Blob([text],{type:type||'text/plain'}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),500);}
+    const makeNode=(id,label,path,kind='module',evidence='static',excerpt='')=>({id,label,path,kind,evidence,language:'python',line:1,end_line:20,excerpt});
+    const graph={schema_version:'kalisec.architecture.v1',application:'Sample Records Service',
+      source:{kind:'local_snapshot',revision:'sample-revision-2026-12-18',label:'Fictional source architecture',captured_at:'2026-12-18T12:00:00Z'},
+      generator:{name:'Fictional preview fixture',version:'1.0'},
+      coverage:{languages:['python'],files_analyzed:8,files_total:9,limitations:['Static imports describe source structure. Runtime behavior and enforced authorization have not been established.','The illustrated source and review records are fictional.'],excluded:['generated/schema.py']},
+      nodes:[makeNode('routes','HTTP routes','sample/routes.py','module','static','from .services import RecordsService\nfrom .policy import require_reader\n\n# Fictional demonstration excerpt.\n# Route registration is omitted.'),makeNode('services','Records service','sample/services.py'),makeNode('policy','Permission policy','sample/policy.py'),makeNode('repo','Repository','sample/repository.py'),makeNode('models','Domain models','sample/models.py'),makeNode('audit','Audit events','sample/audit.py'),makeNode('config','Configuration','sample/config.py'),makeNode('reporting','Reporting boundary','sample/reports.py','component','inferred')],
+      edges:[['routes','services'],['routes','policy'],['services','repo'],['services','models'],['services','audit'],['repo','config'],['repo','models'],['reporting','services']].map((x,i)=>({id:'edge-'+i,source:x[0],target:x[1],kind:'imports',path:'sample/'+x[0]+'.py',line:i+1,evidence:i===7?'inferred':'static'}))};
+    const initial={record:{id:sampleSnapshot,application_id:sampleApp,assessment_id:'sample-assessment',application_name:'Sample Records Service',source_revision:graph.source.revision,source_label:graph.source.label,generator_name:graph.generator.name,generator_version:'1.0',node_count:graph.nodes.length,edge_count:graph.edges.length,sha256:'fictional-preview-digest',created_at:'2026-12-18T12:00:00Z',provenance:'imported'},snapshot:graph,
+      links:[{id:'sample-link',node_id:'routes',type:'requirement',title:'Reviewed read-access requirement',description:'Sample requirement: a signed-in reader may view records assigned to that account. This mapping identifies where the requirement should be considered; it is not execution evidence.',reference:'SAMPLE-REQ-01',status:'reviewed',author:'Fictional reviewer',created_at:'2026-12-18T12:05:00Z'}],explanations:[]};
+    const records=new Map([[sampleSnapshot,initial]]);
+    const copy=value=>JSON.parse(JSON.stringify(value));
+    function sampleId(){return '00000000-0000-4000-8000-'+String(records.size+Date.now()).slice(-12).padStart(12,'0');}
+    async function api(url,method='GET',body){
+      if(url==='/api/applications')return [{id:sampleApp,name:'Sample Records Service',assessment_name:'Fictional assessment'}];
+      if(url==='/api/code-explorer/snapshots'){
+        if(method==='GET')return {snapshots:Array.from(records.values()).map(x=>copy(x.record)),truncated:false};
+        const id=sampleId(),g=copy(body.snapshot),row={record:{...copy(initial.record),id,source_label:g.source.label,source_revision:g.source.revision,node_count:g.nodes.length,edge_count:g.edges.length},snapshot:g,links:[],explanations:[]};records.set(id,row);return {record:copy(row.record),duplicate:false};
+      }
+      const match=url.match(/^\/api\/code-explorer\/snapshots\/([0-9a-f-]+)(?:\/(links|explain))?$/);
+      if(!match||!records.has(match[1]))throw Object.assign(new Error('CODE_SNAPSHOT_NOT_FOUND'),{status:404});
+      const row=records.get(match[1]);
+      if(!match[2])return copy(row);
+      if(match[2]==='links'){const link={...copy(body),id:'sample-link-'+row.links.length,author:'Local preview user',created_at:new Date().toISOString()};row.links.push(link);return {link:copy(link)};}
+      const draft={id:'sample-draft-'+row.explanations.length,node_id:body.node_id,question:body.question,model:'Fictional preview — no model called',source_revision:row.snapshot.source.revision,input_sha256:'fictional-preview-input',created_at:new Date().toISOString(),review_state:'unreviewed',response:{summary:'This is a fixed fictional preview response. A deployed explanation uses the private Qwen service and the selected source context.',observations:[{text:'The selected component and its imported relationships are available for review.',node_ids:[body.node_id]}],unknowns:['Runtime behavior has not been observed.','No security finding is established by this sample.']}};row.explanations.push(draft);return {explanation:copy(draft)};
+    }
+    window.fetch=async function(url){const match=String(url).match(/^\/api\/code-explorer\/snapshots\/([0-9a-f-]+)\/export$/);if(!match||!records.has(match[1]))throw Error('Network is disabled in this preview');const row=records.get(match[1]);return {ok:true,status:200,text:async()=> '# Fictional Code Explorer review\n\nThis preview did not call a model or send any network request.\n\n## Source\n\n'+row.snapshot.source.revision+'\n\n## Manual mappings\n\n'+row.links.map(x=>'- '+x.title+' — '+x.reference+' — '+x.status).join('\n')+'\n\n## Saved model drafts\n\n'+row.explanations.map(x=>x.response.summary).join('\n\n')};};
+    document.addEventListener('click',event=>{const nav=event.target.closest('[data-page]');if(nav)route(nav.dataset.page);if(event.target.closest('[data-action="close-modal"]'))closeModal();});
+    document.addEventListener('keydown',event=>{if(event.key==='Escape')closeModal();});
+  </script>
+  <script src="code_explorer.js"></script>
+  <script>route('Code Explorer');</script>
+</body>
+</html>
