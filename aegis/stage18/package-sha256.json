@@ -63,6 +63,7 @@
     "source_intake/test_source_intake.py": "2b8de60780b913b7cb37f46afef37424a10bf8db2dccef73664ec378c83fe30b",
     "source_intake/test_source_intake_rls.mjs": "14e3ff555ca732b85be8c718093b0403c8574d40bc0c08a54000c7e6b74cf67a",
     "source_intake/test_source_worker.py": "6080170ba0e127129d96810b24460308a372d47fcb0f968a14463b3bcca80179",
-    "verify-package.py": "dad0a515ec62c72fc11fdc88b3217248cbcdbee9802d05b5dfaac20327540a3b"
+    "verify-package.py": "dad0a515ec62c72fc11fdc88b3217248cbcdbee9802d05b5dfaac20327540a3b",
+    "install-from-github.sh": "4f6dc16c98a87dba2bdd7e76ce38495436769c1491bf3624f0c115b8ee73e4db"
   }
 }
