@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE items [
+<!ELEMENT items (item*)>
+<!ATTLIST items burpVersion CDATA "">
+<!ATTLIST items exportTime CDATA "">
+<!ELEMENT item (time, url, host, port, protocol, method, path, extension, request, status, responselength, mimetype, response, comment)>
+<!ELEMENT time (#PCDATA)>
+<!ELEMENT url (#PCDATA)>
+<!ELEMENT host (#PCDATA)>
+<!ATTLIST host ip CDATA "">
+<!ELEMENT port (#PCDATA)>
+<!ELEMENT protocol (#PCDATA)>
+<!ELEMENT method (#PCDATA)>
+<!ELEMENT path (#PCDATA)>
+<!ELEMENT extension (#PCDATA)>
+<!ELEMENT request (#PCDATA)>
+<!ATTLIST request base64 (true|false) "false">
+<!ELEMENT status (#PCDATA)>
+<!ELEMENT responselength (#PCDATA)>
+<!ELEMENT mimetype (#PCDATA)>
+<!ELEMENT response (#PCDATA)>
+<!ATTLIST response base64 (true|false) "false">
+<!ELEMENT comment (#PCDATA)>
+]>
+<items burpVersion="fictional" exportTime="2026-12-18">
+<item>
+<time>2026-12-18T12:00:00Z</time>
+<url>https://api.example.test/v1/groups/demo-group-01/members?access_token=sample-query-credential&amp;limit=2</url>
+<host ip="192.0.2.10">api.example.test</host>
+<port>443</port>
+<protocol>https</protocol>
+<method>GET</method>
+<path>/v1/groups/demo-group-01/members</path>
+<extension/>
+<request base64="true">R0VUIC92MS9ncm91cHMvZGVtby1ncm91cC0wMS9tZW1iZXJzP2FjY2Vzc190b2tlbj1zYW1wbGUtcXVlcnktY3JlZGVudGlhbCZsaW1pdD0yIEhUVFAvMS4xDQpIb3N0OiBhcGkuZXhhbXBsZS50ZXN0DQpBdXRob3JpemF0aW9uOiBCZWFyZXIgc2FtcGxlLWhlYWRlci1jcmVkZW50aWFsDQpDb29raWU6IHNlc3Npb249c2FtcGxlLWNvb2tpZS1jcmVkZW50aWFsDQoNCg==</request>
+<status>200</status>
+<responselength>191</responselength>
+<mimetype>JSON</mimetype>
+<response base64="true">SFRUUC8xLjEgMjAwIE9LDQpDb250ZW50LVR5cGU6IGFwcGxpY2F0aW9uL2pzb24NClNldC1Db29raWU6IHNlc3Npb249c2FtcGxlLW5ldy1jb29raWUNCg0KeyJtZW1iZXJzIjpbeyJpZCI6ImRlbW8tbWVtYmVyLTAxIiwibmFtZSI6IkZpY3Rpb25hbCBVc2VyIn1dLCJhY2Nlc3NfdG9rZW4iOiJzYW1wbGUtYm9keS1jcmVkZW50aWFsIn0=</response>
+<comment>Fictional inert saved exchange for parser validation.</comment>
+</item>
+<item>
+<time>2026-12-18T12:00:05Z</time>
+<url>https://api.example.test/v1/groups/demo-group-01/members?access_token=sample-query-credential&amp;limit=2</url>
+<host ip="192.0.2.10">api.example.test</host>
+<port>443</port>
+<protocol>https</protocol>
+<method>GET</method>
+<path>/v1/groups/demo-group-01/members</path>
+<extension/>
+<request base64="true">R0VUIC92MS9ncm91cHMvZGVtby1ncm91cC0wMS9tZW1iZXJzP2FjY2Vzc190b2tlbj1zYW1wbGUtcXVlcnktY3JlZGVudGlhbCZsaW1pdD0yIEhUVFAvMS4xDQpIb3N0OiBhcGkuZXhhbXBsZS50ZXN0DQpBdXRob3JpemF0aW9uOiBCZWFyZXIgc2FtcGxlLWhlYWRlci1jcmVkZW50aWFsDQpDb29raWU6IHNlc3Npb249c2FtcGxlLWNvb2tpZS1jcmVkZW50aWFsDQoNCg==</request>
+<status>200</status>
+<responselength>191</responselength>
+<mimetype>JSON</mimetype>
+<response base64="true">SFRUUC8xLjEgMjAwIE9LDQpDb250ZW50LVR5cGU6IGFwcGxpY2F0aW9uL2pzb24NClNldC1Db29raWU6IHNlc3Npb249c2FtcGxlLW5ldy1jb29raWUNCg0KeyJtZW1iZXJzIjpbeyJpZCI6ImRlbW8tbWVtYmVyLTAxIiwibmFtZSI6IkZpY3Rpb25hbCBVc2VyIn1dLCJhY2Nlc3NfdG9rZW4iOiJzYW1wbGUtYm9keS1jcmVkZW50aWFsIn0=</response>
+<comment>Fictional inert saved exchange for parser validation.</comment>
+</item>
+</items>
