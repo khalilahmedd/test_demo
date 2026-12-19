@@ -1,6 +1,8 @@
 # KALIL Stage20 — Integrations Settings and Report Knowledge
 
-Prepared 18 December 2026. This is a forward upgrade for the existing private deployment. It adds working administrator GitLab connection settings and a way to supply reviewed passages from historical assessment PDFs to the existing Qwen3-32B. It also displays an honest tool capability register.
+Application increment prepared 18 December 2026; installer compatibility repair prepared 19 December 2026. This is a forward upgrade for the existing private deployment. It adds working administrator GitLab connection settings and a way to supply reviewed passages from historical assessment PDFs to the existing Qwen3-32B. It also displays an honest tool capability register.
+
+This repaired package addresses the earlier installer error, `The supported Core must use the default service account before this upgrade`. It recognizes the historical tokenless `aegis-core` account defined by KALIL's earlier deployment, with explicit identity checks. Application/runtime files and the resulting Stage20 image tag are unchanged. See `SERVICE_ACCOUNT_COMPATIBILITY.md` for the correction and `RELEASE.md` for this package's immutable identity.
 
 This package has not been deployed to the user's cluster by the assistant. The installer performs runtime checks, an offline image smoke test, a guarded rollout and scoped rollback. A live GitLab connection, source capture and document-based Qwen answer require the acceptance checks below.
 
@@ -24,6 +26,14 @@ bash install-integrations-v1.sh
 ```
 
 Pause new planner, source capture, evidence review and PDF uploads during rollout. Existing model/source/evidence work is checked before changes. The supported deployment is one Core replica/process on the existing Worker02, a restricted `aegis_runtime` database role, the read-only Core filesystem with working private temporary storage, the reviewed Stage19/PDF portal overlays, and locally cached base/Docker builder images. The installer stops if these assumptions are not met. It preserves the existing Qwen service, planner, source mounts, application resources, `/tmp` and Ingress configuration.
+
+### Existing service-account compatibility
+
+The supported starting identities are `default` and the reviewed legacy `aegis-core` profile. For the latter, both the Pod template and ServiceAccount must have token automount disabled, and the existing workload must contain the single Core container. The installer checks the actual ServiceAccount and referenced Secret metadata before changes and rechecks those identities before rollout. It does not print Secret contents.
+
+The Stage20 rollout still assigns the Pod to `kalisec-integrations-manager`, with its Kubernetes token projected only into the manager container. The original ServiceAccount and its bindings are retained. The backup records the original account fields and token setting so an owned rollback restores them exactly. Existing explicit Pod-template image-pull references are preserved; pull credentials inherited only from the old ServiceAccount require review before transition.
+
+Unknown accounts, unreviewed identity annotations, existing token projections or token-Secret consumers, and CSI/ephemeral volume identity dependencies cause a stop for review. Do not switch the application to `default`, remove these checks, or edit the hash-verified downloaded files to force installation. Run the repaired package so compatibility and rollback checks stay together.
 
 ## Settings → GitLab
 

@@ -37,7 +37,7 @@ def core():
                 'securityContext':{'readOnlyRootFilesystem':True,'allowPrivilegeEscalation':False,'capabilities':{'drop':['ALL']}},
                 'resources':{'requests':{'cpu':'100m','memory':'512Mi'},'limits':{'cpu':'2','memory':'2Gi'}},
                 'volumeMounts':[{'name':'kalisec-core-tmp','mountPath':'/tmp'},{'name':'kalisec-source-secrets','mountPath':'/etc/kalisec-source-secrets','readOnly':True}]}],
-            'volumes':[{'name':'kalisec-core-tmp','emptyDir':{'sizeLimit':'512Mi'}},{'name':'kalisec-source-secrets','secret':{'secretName':'kalisec-source-credentials'}}]}}}}
+            'volumes':[{'name':'kalisec-core-tmp','emptyDir':{'sizeLimit':'512Mi'}},{'name':'kalisec-source-secrets','secret':{'secretName':'kalisec-source-credentials','optional':True}}]}}}}
 
 
 def apply_ops(resource,operations):
@@ -111,7 +111,7 @@ class DeploymentGuards(unittest.TestCase):
         self.assertIn('127.0.0.1:8766',manager['readinessProbe']['exec']['command'][-1])
         self.assertNotIn('httpGet',manager['readinessProbe'])
 
-    def test_nondefault_service_accounts_fail_before_changes(self):
+    def test_unreviewed_service_accounts_fail_before_changes(self):
         for key in ('serviceAccountName','serviceAccount'):
             current=core(); current['spec']['template']['spec'][key]='externally-authorized'
             before=copy.deepcopy(current)
@@ -296,7 +296,16 @@ class RollbackTest(unittest.TestCase):
 class PipelineTest(unittest.TestCase):
     def exercise(self,mode):
         resources={('deployment','aegis-core'):core(),('configmap','kalisec-web-html'):web(),
-            ('configmap','kube-root-ca.crt'):optional_object('ConfigMap','kube-root-ca.crt',{'ca.crt':'fixture CA'})}
+            ('configmap','kube-root-ca.crt'):optional_object('ConfigMap','kube-root-ca.crt',{'ca.crt':'fixture CA'}),
+            ('serviceaccount','default'):{'apiVersion':'v1','kind':'ServiceAccount',
+                'metadata':{'name':'default','namespace':deploy.NS,'uid':'sa-default','resourceVersion':'1'},
+                'automountServiceAccountToken':False}}
+        if mode=='legacy-success':
+            pod=resources[('deployment','aegis-core')]['spec']['template']['spec']
+            pod['containers']=[c for c in pod['containers'] if c['name']=='core']
+            pod.update(serviceAccountName='aegis-core',serviceAccount='aegis-core',automountServiceAccountToken=False)
+            resources[('serviceaccount','aegis-core')]=copy.deepcopy(resources[('serviceaccount','default')])
+            resources[('serviceaccount','aegis-core')]['metadata'].update(name='aegis-core',uid='sa-aegis-core')
         before=copy.deepcopy(resources); creations=[]; deletions=[]; history=[]
         def getter(kind,name,optional=False): return copy.deepcopy(resources.get((kind.lower(),name)))
         def creator(document,dry=False):
@@ -306,6 +315,11 @@ class PipelineTest(unittest.TestCase):
             if not dry:
                 if key in resources: raise subprocess.CalledProcessError(1,['kubectl'])
                 resources[key]=value; creations.append(key)
+                if key==('rolebinding',deploy.ACCOUNT):
+                    if mode=='late-sa-drift':
+                        resources[('serviceaccount','default')]['metadata']['resourceVersion']='2'
+                    if mode=='late-secret-drift':
+                        resources[('secret',deploy.SOURCE_SECRET)]['metadata']['resourceVersion']='2'
             return copy.deepcopy(value)
         def patcher(kind,name,current,operations,dry=False):
             key=(kind.lower(),name); value=apply_ops(current,operations); history.append(('patch-dry' if dry else 'patch',key))
@@ -325,15 +339,19 @@ class PipelineTest(unittest.TestCase):
             if installed and mode=='postcheck': raise RuntimeError('Postcheck failed')
         def drained(_):
             if mode=='drift': resources[('deployment','aegis-core')]['spec']['template']['spec']['containers'][1]['env'].append({'name':'NEW','value':'keep'})
+            if mode=='sa-drift': resources[('serviceaccount','default')]['metadata']['resourceVersion']='2'
+            if mode=='secret-created-during-build':
+                resources[('secret',deploy.SOURCE_SECRET)]=optional_object('Secret',deploy.SOURCE_SECRET)
         # The pipeline uses actual package UI; replace its contract checks with
         # the same pure function and synthetic immutable predecessor digests.
         with tempfile.TemporaryDirectory() as temporary,patch.object(deploy.shutil,'which',return_value='/fake/tool'), \
              patch.object(deploy,'STAGE19_SHA',hashlib.sha256(STAGE19.encode()).hexdigest()),patch.object(deploy,'PDF_SHA',hashlib.sha256(PDF.encode()).hexdigest()), \
              patch.object(deploy,'get',side_effect=getter),patch.object(deploy,'create',side_effect=creator),patch.object(deploy,'patch',side_effect=patcher), \
+             patch.object(deploy,'secret_descriptor',side_effect=lambda name:getter('secret',name,True)), \
              patch.object(deploy,'run',side_effect=runner) as run,patch.object(deploy,'build_image'),patch.object(deploy,'probe',side_effect=probed), \
              patch.object(deploy,'drain',side_effect=drained),patch.object(deploy,'rollout'),redirect_stdout(io.StringIO()),redirect_stderr(io.StringIO()):
             backup=Path(temporary)/'backup'
-            if mode=='success': deploy.main(PACKAGE,backup)
+            if mode in ('success','legacy-success'): deploy.main(PACKAGE,backup)
             else:
                 with self.assertRaises((RuntimeError,subprocess.CalledProcessError)): deploy.main(PACKAGE,backup)
             state=json.loads((backup/'rollback-state.json').read_text())
@@ -367,6 +385,33 @@ class PipelineTest(unittest.TestCase):
         resources,_,_,_,deleted,_,recovered=self.exercise('conflict')
         self.assertTrue(recovered); self.assertFalse(deleted)
         self.assertEqual(resources[('deployment','aegis-core')]['metadata']['annotations'][deploy.MARKER],'b'*32)
+
+    def test_legacy_account_and_optional_source_secret_complete_the_pipeline(self):
+        resources,before,state,created,deleted,_,recovered=self.exercise('legacy-success')
+        self.assertFalse(recovered); self.assertFalse(deleted)
+        self.assertNotIn(('secret',deploy.SOURCE_SECRET),before)
+        self.assertIn(('secret',deploy.SOURCE_SECRET),created)
+        self.assertEqual(resources[('serviceaccount','aegis-core')],before[('serviceaccount','aegis-core')])
+        self.assertEqual(state['old_pod_fields']['serviceAccountName'],{'present':True,'value':'aegis-core'})
+        self.assertEqual(resources[('deployment','aegis-core')]['spec']['template']['spec']['serviceAccountName'],deploy.ACCOUNT)
+
+    def test_identity_drift_after_build_stops_before_support_creation(self):
+        for mode in ('sa-drift','secret-created-during-build'):
+            with self.subTest(mode=mode):
+                resources,before,_,created,deleted,history,recovered=self.exercise(mode)
+                self.assertFalse(created); self.assertFalse(deleted); self.assertFalse(recovered)
+                self.assertEqual(resources[('deployment','aegis-core')],before[('deployment','aegis-core')])
+                self.assertNotIn(('patch',('deployment','aegis-core')),history)
+
+    def test_identity_drift_after_support_creation_recovers_before_core_patch(self):
+        for mode in ('late-sa-drift','late-secret-drift'):
+            with self.subTest(mode=mode):
+                resources,before,_,created,deleted,history,recovered=self.exercise(mode)
+                self.assertTrue(created); self.assertTrue(recovered)
+                self.assertEqual(resources[('deployment','aegis-core')],before[('deployment','aegis-core')])
+                self.assertNotIn(('patch',('deployment','aegis-core')),history)
+                self.assertIn(('secret',deploy.SOURCE_SECRET),resources)
+                self.assertEqual(len(deleted),5)
 
 
 class AppPatchTest(unittest.TestCase):

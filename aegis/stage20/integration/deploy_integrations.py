@@ -28,6 +28,7 @@ NODE = 'lts-worker-02.ad.ashalholding.com'
 BUILDER = 'kalil-stage20-integrations-builder'
 MANAGER = 'integrations-manager'
 ACCOUNT = 'kalisec-integrations-manager'
+LEGACY_ACCOUNT = 'aegis-core'
 POLICY = 'kalisec-integrations-policy'
 SOURCE_CONFIG = 'kalisec-source-connectors'
 SOURCE_SECRET = 'kalisec-source-credentials'
@@ -155,6 +156,124 @@ def marked(current, operations, token):
     return result+[{'op':'add','path':MARKER_PATH,'value':token}]
 
 
+def base_account_name(pod):
+    """Recognize the historical tokenless Core identity, not arbitrary accounts."""
+    names=[pod.get(key) for key in ('serviceAccountName','serviceAccount') if pod.get(key) not in (None,'')]
+    if any(not isinstance(name,str) for name in names) or len(set(names))>1:
+        raise RuntimeError('Core service-account aliases disagree; no account was changed')
+    name=names[0] if names else 'default'
+    if name not in ('default',LEGACY_ACCOUNT):
+        raise RuntimeError('Unsupported existing Core service account; only default or the reviewed aegis-core identity can be upgraded')
+    if name==LEGACY_ACCOUNT and pod.get('automountServiceAccountToken') is not False:
+        raise RuntimeError('The legacy aegis-core profile requires Pod token automount to remain disabled')
+    return name
+
+
+def validate_existing_token_layout(pod):
+    # An existing projection would mint the new Pod identity after transition,
+    # even when automount is false and the projection has an unrelated name.
+    for volume in pod.get('volumes',[]):
+        if 'csi' in volume or 'ephemeral' in volume:
+            raise RuntimeError('Existing CSI or ephemeral volumes require identity review before this upgrade')
+        if any('serviceAccountToken' in source for source in volume.get('projected',{}).get('sources',[])):
+            raise RuntimeError('An existing service-account token projection requires identity review; no account was changed')
+        downward=volume.get('downwardAPI',{}).get('items',[])
+        for source in volume.get('projected',{}).get('sources',[]):
+            downward=downward+source.get('downwardAPI',{}).get('items',[])
+        if any(item.get('fieldRef',{}).get('fieldPath')=='spec.serviceAccountName' for item in downward):
+            raise RuntimeError('An existing volume consumes the service-account identity; review is required')
+    for container in pod.get('containers',[])+pod.get('initContainers',[])+pod.get('ephemeralContainers',[]):
+        for item in container.get('env',[]):
+            if item.get('valueFrom',{}).get('fieldRef',{}).get('fieldPath')=='spec.serviceAccountName':
+                raise RuntimeError('An existing container consumes the service-account identity; review is required')
+
+
+def secret_reference_requirements(pod):
+    """Collect references only; credential contents are never requested here."""
+    names={}
+    def add(name,optional=False):
+        if not isinstance(name,str) or not name:
+            raise RuntimeError('An existing Secret reference is malformed')
+        names[name]=names.get(name,True) and optional is True
+    for volume in pod.get('volumes',[]):
+        if 'secret' in volume: add(volume['secret'].get('secretName'),volume['secret'].get('optional'))
+        for source in volume.get('projected',{}).get('sources',[]):
+            if 'secret' in source: add(source['secret'].get('name'),source['secret'].get('optional'))
+    for container in pod.get('containers',[])+pod.get('initContainers',[])+pod.get('ephemeralContainers',[]):
+        for value in container.get('env',[]):
+            reference=value.get('valueFrom',{}).get('secretKeyRef')
+            if reference is not None: add(reference.get('name'),reference.get('optional'))
+        for value in container.get('envFrom',[]):
+            if 'secretRef' in value: add(value['secretRef'].get('name'),value['secretRef'].get('optional'))
+    for value in pod.get('imagePullSecrets',[]): add(value.get('name'))
+    return names
+
+
+def secret_references(pod):
+    return set(secret_reference_requirements(pod))
+
+
+def secret_descriptor(name):
+    # JSONPath restricts subprocess output to identity/type, never Secret data.
+    output='{.metadata.uid}{"\\n"}{.metadata.resourceVersion}{"\\n"}{.type}{"\\n"}'
+    raw=run(['kubectl','--request-timeout=30s','-n',NS,'get','secret',name,'--ignore-not-found','-o','jsonpath='+output],capture=True,timeout=40)
+    if not raw: return None
+    fields=raw.decode('utf-8','strict').splitlines()
+    if len(fields)!=3 or not fields[0] or not fields[1] or not fields[2]:
+        raise RuntimeError('A referenced Secret did not return its identity and type')
+    return {'metadata':{'name':name,'namespace':NS,'uid':fields[0],'resourceVersion':fields[1]},'type':fields[2]}
+
+
+def validate_base_identity(core,account,secrets_by_name):
+    pod=core['spec']['template']['spec']; name=base_account_name(pod)
+    validate_existing_token_layout(pod)
+    metadata=(account or {}).get('metadata',{})
+    if metadata.get('name')!=name or metadata.get('namespace')!=NS or not metadata.get('uid') or not metadata.get('resourceVersion'):
+        raise RuntimeError('The existing Core service-account identity could not be verified')
+    annotations=metadata.get('annotations',{})
+    if set(annotations)-{'kubectl.kubernetes.io/last-applied-configuration'}:
+        raise RuntimeError('Existing service-account annotations require workload-identity review; they were preserved')
+    if any(key!='app' and not key.startswith('app.kubernetes.io/') for key in metadata.get('labels',{})):
+        raise RuntimeError('Existing service-account labels require workload-identity review; they were preserved')
+    template_metadata=core['spec']['template'].get('metadata',{})
+    if any(key!='kubectl.kubernetes.io/restartedAt' and not key.startswith('kalisec.io/') for key in template_metadata.get('annotations',{})):
+        raise RuntimeError('Existing Pod template annotations require workload-identity review; they were preserved')
+    if any(key!='app' and not key.startswith(('app.kubernetes.io/','kalisec.io/')) for key in template_metadata.get('labels',{})):
+        raise RuntimeError('Existing Pod template labels require workload-identity review; they were preserved')
+    if account.get('imagePullSecrets') and not pod.get('imagePullSecrets'):
+        raise RuntimeError('Core inherits image-pull secrets from its current account; this configuration requires review before transition')
+    if name==LEGACY_ACCOUNT:
+        if account.get('automountServiceAccountToken') is not False:
+            raise RuntimeError('The historical aegis-core ServiceAccount must retain token automount disabled')
+        if len(pod.get('containers',[]))!=1 or pod.get('initContainers') or pod.get('ephemeralContainers'):
+            raise RuntimeError('Additional containers on the legacy aegis-core identity require review before transition')
+    references=secret_reference_requirements(pod)
+    if set(secrets_by_name)!=set(references): raise RuntimeError('Referenced Secret metadata is incomplete')
+    for secret_name in references:
+        descriptor=secrets_by_name[secret_name]
+        if descriptor is None:
+            if references[secret_name]: continue
+            raise RuntimeError('A required existing Secret is unavailable; no identity transition was attempted')
+        meta=descriptor.get('metadata',{})
+        if meta.get('name')!=secret_name or meta.get('namespace')!=NS or not meta.get('uid') or not meta.get('resourceVersion'):
+            raise RuntimeError('Referenced Secret identity could not be verified')
+        if not isinstance(descriptor.get('type'),str) or not descriptor['type']:
+            raise RuntimeError('Referenced Secret type could not be verified')
+        if descriptor.get('type')=='kubernetes.io/service-account-token':
+            raise RuntimeError('An existing service-account token Secret is consumed by Core; identity review is required')
+
+
+def identity_snapshot(core):
+    pod=core['spec']['template']['spec']; name=base_account_name(pod)
+    account=get('serviceaccount',name)
+    descriptors={name:secret_descriptor(name) for name in sorted(secret_references(pod))}
+    validate_base_identity(core,account,descriptors)
+    return {'account':{'name':name,'uid':account['metadata']['uid'],'resourceVersion':account['metadata']['resourceVersion']},
+            'secrets':{name:({'uid':value['metadata']['uid'],'resourceVersion':value['metadata']['resourceVersion'],'type':value['type']}
+                            if value is not None else {'absent':True})
+                       for name,value in descriptors.items()}}
+
+
 def validate_core(core, expected=BASE_IMAGE):
     pod=core['spec']['template']['spec']
     matches=[(i,c) for i,c in enumerate(pod['containers']) if c['name']=='core']
@@ -167,8 +286,11 @@ def validate_core(core, expected=BASE_IMAGE):
         raise RuntimeError('Existing local-image policy and read-only Core root filesystem are required')
     if pod.get('hostPID') or pod.get('hostNetwork') or pod.get('shareProcessNamespace'):
         raise RuntimeError('Separate container process namespaces are required for the manager token')
-    if expected==BASE_IMAGE and any(pod.get(key) not in (None,'','default') for key in ('serviceAccountName','serviceAccount')):
-        raise RuntimeError('The supported Core must use the default service account before this upgrade')
+    if expected==BASE_IMAGE:
+        name=base_account_name(pod)
+        validate_existing_token_layout(pod)
+        if name==LEGACY_ACCOUNT and (len(pod.get('containers',[]))!=1 or pod.get('initContainers') or pod.get('ephemeralContainers')):
+            raise RuntimeError('Additional containers on the legacy aegis-core identity require review before transition')
     args=container.get('command',[])+container.get('args',[])
     for i,arg in enumerate(args):
         if (arg.startswith('--workers=') and arg!='--workers=1') or (arg=='--workers' and (i+1==len(args) or args[i+1]!='1')):
@@ -458,6 +580,8 @@ def main(package=None,backup=None,origins=()):
     for command in ('kubectl','python3'):
         if not shutil.which(command): raise RuntimeError('Missing command: '+command)
     original=get('deployment','aegis-core'); validate_core(original)
+    prior_identity=identity_snapshot(original)
+    print('Existing Core identity verified: '+prior_identity['account']['name']+'; original account and bindings will be retained.',flush=True)
     token=uuid.uuid4().hex; deployment_operations(original,token)
     for name in ('aegis-core','kalisec-web'): rollout(name)
     web=get('configmap','kalisec-web-html')
@@ -472,6 +596,7 @@ def main(package=None,backup=None,origins=()):
     if run(['kubectl','-n',NS,'get','pod',BUILDER,'--ignore-not-found','-o','name'],capture=True).strip(): raise RuntimeError('The integration builder pod already exists')
     probe()
     state=backup_state(backup,integration,original,web,old,new,token)
+    state['prior_identity']=prior_identity; save_state(backup,state)
     print('Private backup and rollback: '+str(backup/'ROLLBACK.sh'),flush=True)
     changes_started=False
     try:
@@ -480,6 +605,7 @@ def main(package=None,backup=None,origins=()):
         print('Pause new planner, source, evidence and PDF work until rollout finishes.',flush=True); drain(integration)
         core=get('deployment','aegis-core'); validate_core(core)
         if core['metadata']['uid']!=state['core_uid'] or core['spec']['template']!=original['spec']['template']: raise RuntimeError('Core configuration changed during the build')
+        if identity_snapshot(core)!=prior_identity: raise RuntimeError('Existing account or referenced Secret identity changed during the build; no rollout attempted')
         current_web=get('configmap','kalisec-web-html')
         if current_web['metadata']['uid']!=state['web_uid'] or current_web.get('data',{}).get('app.js')!=old: raise RuntimeError('Portal content changed during the build')
         for kind,name,prior in (('configmap',SOURCE_CONFIG,config),('secret',SOURCE_SECRET,credentials),('configmap',POLICY,policy_resource)):
@@ -497,12 +623,18 @@ def main(package=None,backup=None,origins=()):
             volumes=[v for v in pod['volumes'] if v['name'] in {x['name'] for x in VOLUMES}],
             core_mounts=[m for m in pod['containers'][index]['volumeMounts'] if m['name'] in {x['name'] for x in MOUNTS}])
         save_state(backup,state)
+        expected_identity=json.loads(json.dumps(prior_identity))
         for (document,retain),(normalized,_) in zip(documents,previews):
             entry={'kind':document['kind'],'name':document['metadata']['name'],'uid':None,'signature':signature(normalized),'retain':retain}
             state['created_resources'].append(entry); save_state(backup,state); changes_started=True
             created=create(document); entry.update(uid=created['metadata']['uid'],signature=signature(created)); save_state(backup,state)
+            if (document['kind']=='Secret' and document['metadata']['name']==SOURCE_SECRET
+                    and expected_identity['secrets'].get(SOURCE_SECRET)=={'absent':True}):
+                expected_identity['secrets'][SOURCE_SECRET]={'uid':created['metadata']['uid'],
+                    'resourceVersion':created['metadata']['resourceVersion'],'type':created['type']}
         core=get('deployment','aegis-core')
         if core['metadata']['uid']!=state['core_uid'] or core['spec']['template']!=original['spec']['template']: raise RuntimeError('Core configuration changed before the rollout')
+        if identity_snapshot(core)!=expected_identity: raise RuntimeError('Existing account or referenced Secret identity changed before rollout; original configuration was retained')
         patch('deployment','aegis-core',core,deployment_operations(core,token)); rollout('aegis-core')
         current=get('deployment','aegis-core'); validate_core(current,NEW_IMAGE)
         if current['metadata']['uid']!=state['core_uid'] or current['metadata'].get('annotations',{}).get(MARKER)!=token or current['spec']['template']!=state['new_template']:

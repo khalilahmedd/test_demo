@@ -10,6 +10,7 @@ for task_tool in kubectl python3; do
   }
 done
 python3 "$TASK_PACKAGE_DIR/verify-package.py" "$TASK_PACKAGE_DIR"
+printf '%s\n' 'Installer revision: stage20-service-account-compat-v1'
 python3 -m compileall -q "$TASK_PACKAGE_DIR/integrations" "$TASK_PACKAGE_DIR/integration" "$TASK_PACKAGE_DIR/context_bridge"
 if command -v node >/dev/null 2>&1; then
   node --check "$TASK_PACKAGE_DIR/integrations/integrations.js"

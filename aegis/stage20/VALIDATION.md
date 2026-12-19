@@ -1,5 +1,19 @@
 # Stage20 validation record
 
+## Service-account compatibility repair — 19 December 2026
+
+This installer-only correction was checked separately from the original Stage20 application release. No cluster, real credential or live model was contacted.
+
+`python -m unittest discover -s integration -p 'test_*.py' -v` passed **55 tests**: 31 deployment/rollback/pipeline checks and 24 identity-specific regression checks. The original suite had 28 deployment checks. The repair adds three pipeline cases and 24 identity cases.
+
+The checks include the legacy `aegis-core` transition and exact rollback; rejection of unknown/conflicting identities, existing token projections, token Secrets and unreviewed identity metadata; preservation of explicit Pod image-pull references; detection of inherited image-pull dependencies; metadata-only Secret inspection; optional missing credentials; installer-owned Secret creation; and early/late identity drift with recovery before the Core patch.
+
+The repaired package's application runtime, frontend, model bridge and complete nested PDF prerequisite are byte-for-byte unchanged from the prior inventory. Their earlier validation below is inherited evidence, not a claim that all application/SQL/frontend tests were repeated for this installer repair. Package and nested-prerequisite hashes, Python syntax and shell syntax are checked before publication.
+
+Live acceptance remains required. In particular, the user has not supplied a successful rollout of this repair or its cluster admission behavior. The original failed attempt occurred before Stage20 mutation, but a later failure can require the printed owned rollback.
+
+## Original application release validation — 18 December 2026
+
 Prepared 18 December 2026. These are local tests with fictional data. They do not establish a successful rollout, a real GitLab connection, or a live Qwen answer in the user's cluster.
 
 ## Application and integration checks

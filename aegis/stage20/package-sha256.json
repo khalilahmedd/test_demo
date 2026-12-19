@@ -1,24 +1,23 @@
 {
-  "format": "kalisec-package-v1",
-  "release": "stage20-integrations-v1",
   "baseline_images": [
     "localhost/aegis/core:stage19-assessment-context-v1",
     "localhost/aegis/core:stage19-private-pdf-v2"
   ],
-  "result_image": "localhost/aegis/core:stage20-integrations-v1",
   "files": {
     "DELIVERY_REGISTER.md": "83db2c4c0dafdf44207f9971f72ae13027dcc7f07589c0452abd34ef5cb1a619",
-    "README.md": "8c1e195b1dbef8dcd31a5eab5b3e8abdc68f437bef51ba6326fb9308c77a7b01",
+    "README.md": "d7fba2185db18171af9ff43a9b005114d4bcaead6a1690e1a33cb9c53f5da182",
+    "SERVICE_ACCOUNT_COMPATIBILITY.md": "7a8d431789bf94688010af7320f6c256b8313663d29ec6bae57dfcf5b6948eff",
     "THIRD_PARTY_NOTICES.md": "68537d54ecc0e9927f76f46d8d90102d6f48a62a733d5a6b8e6e7604da9c8b66",
-    "VALIDATION.md": "b1699d1d47f5f2a34683e85a0551b7f4079fce5ac53c59f9334376c2064ae371",
+    "VALIDATION.md": "f7ea13163d9cc1a01f229ac3bfb33f1a94c21c82c9b31f4aac504e38aa2ab3fd",
     "context_bridge/evidence.py": "4898638c803b3dd6b4b45d6d842b3d27147e13a5549dc06bb1ea7392fd78ad38",
     "context_bridge/evidence_qwen.py": "1172c9e5de6afe8a746f6d25165eb4d554c3921c5a4d4043b06a1f0e5f99b784",
-    "install-integrations-v1.sh": "5735963269af13a164d334503f4d5c310af0de01b1dd24993d89fc138747fd74",
-    "integration/deploy_integrations.py": "aaf0aad607b4b046153b90a42339eae810dfb8731f2278a1d315384e8dc844a9",
+    "install-integrations-v1.sh": "fe6b1c519350c1da7733ee6a97b3de2ff68cf826b71f0dfc570288635f2551a1",
+    "integration/deploy_integrations.py": "a85d11756fcc6107c8056f4179ab19a351113e09bc38b4dd32788dc914eb2b6f",
     "integration/patch_app.py": "9ad513fe8ff66951e1ad3448983b7b3aca07e829ef69d58792c773f79ab09f48",
     "integration/rollback_integrations.py": "78c07bc1de058559cf3686399a0859b15ec8d9015c16061735a8794cd20ff185",
     "integration/smoke_integrations.py": "66c7542d3a686fe799db80acbb0a03749c21c1e83276fc0c1e45ecfa5fe57a1b",
-    "integration/test_deploy_integrations.py": "7c52d336a345254d588cff0fa813bf8b1a472aa9556121a4958b54bc5708e0f0",
+    "integration/test_deploy_integrations.py": "13fd4d4d8882581994c684cec509b983a82c657550bc1e4628733b78f04842e0",
+    "integration/test_service_account_compat.py": "85cc0367688e2dddd13f6ec1c670892086d9b202d39345034c6763dee49c6a9e",
     "integration/wait_for_work.py": "df8ba8d98af5146130791943a308202808a5e8726e3c2a7f2cfbc06cd92477b4",
     "integrations/__init__.py": "8fe8d04d1abb58d706e527a52c9d8573613653a9c79c5762cb24f8ab964debb2",
     "integrations/capabilities.py": "4f1176f6251b47aabab0fd3bcc67046b9950217195c49bb94976969b342d5cb5",
@@ -69,5 +68,8 @@
     "validation/frontend-fixtures/source_intake.js": "bee800aef8278c2be19260492969b9c4cca50645787a85c3254d3eaec25c07d2",
     "validation/test_report_context_rls.mjs": "9a46797ce04b760b59f239e882cc1d0f311ce1c01bf7c4ccb0e9bf733579b788",
     "verify-package.py": "f4da1730a1a2871eaf059cf46581987a70479519bc0638c49661947cb9ad1256"
-  }
+  },
+  "format": "kalisec-package-v1",
+  "release": "stage20-integrations-v1",
+  "result_image": "localhost/aegis/core:stage20-integrations-v1"
 }
