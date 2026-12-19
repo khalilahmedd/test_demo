@@ -1,0 +1,206 @@
+{
+  "schema_version": "kalisec.model-artifacts.v1",
+  "verified_date": "2026-12-19",
+  "verification_scope": "Public registry and Hugging Face metadata plus pinned runtime source. Model loading and inference have not been executed in this workspace.",
+  "models": [
+    {
+      "id": "coder",
+      "alias": "Qwen3-Coder-30B-A3B-Instruct",
+      "architecture": "qwen3moe",
+      "repository": "ggml-org/Qwen3-Coder-30B-A3B-Instruct-GGUF",
+      "revision": "ef85c7f175f00be8af4e1de0c14e59ce7e5d0db3",
+      "metadata_url": "https://huggingface.co/api/models/ggml-org/Qwen3-Coder-30B-A3B-Instruct-GGUF?blobs=true",
+      "model_card": "https://huggingface.co/ggml-org/Qwen3-Coder-30B-A3B-Instruct-GGUF/blob/ef85c7f175f00be8af4e1de0c14e59ce7e5d0db3/README.md",
+      "files": [
+        {
+          "role": "model",
+          "sha256": "f6050b4da22869aa3fb9d94bb3314e9fc5a027d4741c1f97761c387d6b2b2335",
+          "url": "https://huggingface.co/ggml-org/Qwen3-Coder-30B-A3B-Instruct-GGUF/resolve/ef85c7f175f00be8af4e1de0c14e59ce7e5d0db3/Qwen3-Coder-30B-A3B-Instruct-Q4_K_M.gguf",
+          "path": "Qwen3-Coder-30B-A3B-Instruct-Q4_K_M.gguf",
+          "destination": "coder/Qwen3-Coder-30B-A3B-Instruct-Q4_K_M.gguf",
+          "size": 17988419552
+        }
+      ],
+      "provenance": "GGML organization conversion of a Qwen model",
+      "runtime": {
+        "mode": "chat",
+        "endpoint": "/v1/chat/completions"
+      }
+    },
+    {
+      "id": "vision",
+      "alias": "Qwen3-VL-8B-Instruct",
+      "architecture": "qwen3vl",
+      "repository": "Qwen/Qwen3-VL-8B-Instruct-GGUF",
+      "revision": "f982a07559d4a2f6c8744d840bf6fccab30eea96",
+      "metadata_url": "https://huggingface.co/api/models/Qwen/Qwen3-VL-8B-Instruct-GGUF?blobs=true",
+      "model_card": "https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct-GGUF/blob/f982a07559d4a2f6c8744d840bf6fccab30eea96/README.md",
+      "files": [
+        {
+          "role": "model",
+          "sha256": "67d1659bfe71b89d50b45a4ad1a9e5b997e5bb16ce5da66a6a6167abd569e9e2",
+          "url": "https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct-GGUF/resolve/f982a07559d4a2f6c8744d840bf6fccab30eea96/Qwen3VL-8B-Instruct-Q4_K_M.gguf",
+          "path": "Qwen3VL-8B-Instruct-Q4_K_M.gguf",
+          "destination": "vision/Qwen3VL-8B-Instruct-Q4_K_M.gguf",
+          "size": 5027784800
+        },
+        {
+          "role": "projector",
+          "sha256": "ca524100ebf825c9a870db1c580d03879e0da0ab2541697e2458e64891cf9d38",
+          "url": "https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct-GGUF/resolve/f982a07559d4a2f6c8744d840bf6fccab30eea96/mmproj-Qwen3VL-8B-Instruct-F16.gguf",
+          "path": "mmproj-Qwen3VL-8B-Instruct-F16.gguf",
+          "destination": "vision/mmproj-Qwen3VL-8B-Instruct-F16.gguf",
+          "size": 1159029824
+        }
+      ],
+      "provenance": "Qwen-published GGUF and matching projector",
+      "runtime": {
+        "mode": "chat",
+        "endpoint": "/v1/chat/completions",
+        "extra_args": [
+          "--mmproj",
+          "/models/vision/mmproj-Qwen3VL-8B-Instruct-F16.gguf",
+          "--no-mmproj-offload"
+        ],
+        "image_input": "A bounded data:image/...;base64 URI in an image_url message content part"
+      }
+    },
+    {
+      "id": "embedding",
+      "alias": "Qwen3-Embedding-0.6B",
+      "architecture": "qwen3",
+      "repository": "Qwen/Qwen3-Embedding-0.6B-GGUF",
+      "revision": "370f27d7550e0def9b39c1f16d3fbaa13aa67728",
+      "provenance": "Qwen-published GGUF",
+      "metadata_url": "https://huggingface.co/api/models/Qwen/Qwen3-Embedding-0.6B-GGUF?blobs=true",
+      "model_card": "https://huggingface.co/Qwen/Qwen3-Embedding-0.6B-GGUF/blob/370f27d7550e0def9b39c1f16d3fbaa13aa67728/README.md",
+      "files": [
+        {
+          "role": "model",
+          "path": "Qwen3-Embedding-0.6B-Q8_0.gguf",
+          "destination": "embedding/Qwen3-Embedding-0.6B-Q8_0.gguf",
+          "size": 639150592,
+          "sha256": "06507c7b42688469c4e7298b0a1e16deff06caf291cf0a5b278c308249c3e439",
+          "url": "https://huggingface.co/Qwen/Qwen3-Embedding-0.6B-GGUF/resolve/370f27d7550e0def9b39c1f16d3fbaa13aa67728/Qwen3-Embedding-0.6B-Q8_0.gguf"
+        }
+      ],
+      "runtime": {
+        "mode": "embedding",
+        "endpoint": "/v1/embeddings",
+        "extra_args": [
+          "--embedding",
+          "--pooling",
+          "last",
+          "--embd-normalize",
+          "2"
+        ],
+        "dimensions": 1024,
+        "normalization": "L2",
+        "query_template": "Instruct: {instruction}\nQuery:{query}",
+        "default_instruction": "Given a web search query, retrieve relevant passages that answer the query",
+        "document_instruction": "None; embed the passage text directly",
+        "instruction_source": "https://huggingface.co/Qwen/Qwen3-Embedding-0.6B/blob/97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3/README.md"
+      }
+    },
+    {
+      "id": "reranker",
+      "alias": "Qwen3-Reranker-0.6B",
+      "architecture": "qwen3",
+      "repository": "ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF",
+      "revision": "a02f48bb4f057028298c21fa033da2b30d7742d5",
+      "provenance": "GGML organization conversion of a Qwen model",
+      "metadata_url": "https://huggingface.co/api/models/ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF?blobs=true",
+      "model_card": "https://huggingface.co/ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF/blob/a02f48bb4f057028298c21fa033da2b30d7742d5/README.md",
+      "files": [
+        {
+          "role": "model",
+          "path": "qwen3-reranker-0.6b-q8_0.gguf",
+          "destination": "reranker/qwen3-reranker-0.6b-q8_0.gguf",
+          "size": 639153184,
+          "sha256": "22c9979ce4fbcdc5acdc310c6641c32797eff1aa980b8f7a2db8a8ea23429a48",
+          "url": "https://huggingface.co/ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF/resolve/a02f48bb4f057028298c21fa033da2b30d7742d5/qwen3-reranker-0.6b-q8_0.gguf"
+        }
+      ],
+      "runtime": {
+        "mode": "reranking",
+        "endpoint": "/v1/rerank",
+        "extra_args": [
+          "--reranking",
+          "--pooling",
+          "rank"
+        ],
+        "request_contract": "Jina-style object with query, documents, optional model and top_n",
+        "response_contract": "Object with results entries containing index and relevance_score; descending relevance order",
+        "score": "softmax of trained yes/no classifier logits, returning the yes probability",
+        "query_instruction": "Send the raw query; the GGUF rerank template supplies the model instruction and yes/no prompt",
+        "header_verified": {
+          "architecture": "qwen3",
+          "pooling_type": 4,
+          "classifier_output_labels": [
+            "yes",
+            "no"
+          ],
+          "classifier_tensor": "cls.output.weight",
+          "classifier_tensor_dimensions": [
+            1024,
+            2
+          ],
+          "rerank_template_present": true
+        },
+        "numerical_validation_completed": false
+      }
+    }
+  ],
+  "total_model_file_bytes": 25453537952,
+  "runtime": {
+    "image": "ghcr.io/ggml-org/llama.cpp:server-v1.2.0@sha256:e3f7294ef852457f7eaebcd34bf021e26a5d3433d5f8f01183787debd3e109ca",
+    "tag": "server-v1.2.0",
+    "index_digest": "sha256:e3f7294ef852457f7eaebcd34bf021e26a5d3433d5f8f01183787debd3e109ca",
+    "platform": "linux/amd64",
+    "version": "v1.2.0",
+    "source_repository": "https://github.com/ggml-org/llama.cpp",
+    "runtime_documentation": "https://github.com/ggml-org/llama.cpp/blob/7b923e60af99239b876f33c192b736623ab573cf/tools/server/README.md",
+    "dockerfile": "https://github.com/ggml-org/llama.cpp/blob/7b923e60af99239b876f33c192b736623ab573cf/.devops/cpu.Dockerfile",
+    "multimodal_documentation": "https://github.com/ggml-org/llama.cpp/blob/7b923e60af99239b876f33c192b736623ab573cf/docs/multimodal.md",
+    "entrypoint": [
+      "/app/llama-server"
+    ],
+    "working_directory": "/app",
+    "image_default_user": "root",
+    "verified_flags": [
+      "--model",
+      "--alias",
+      "--host",
+      "--port",
+      "--api-key-file",
+      "--no-webui",
+      "--offline",
+      "--n-predict",
+      "--mmproj",
+      "--no-mmproj-offload",
+      "--parallel",
+      "--threads",
+      "--threads-batch",
+      "--n-gpu-layers",
+      "--ctx-size",
+      "--embedding",
+      "--pooling",
+      "--embd-normalize",
+      "--reranking"
+    ],
+    "health_endpoint": "/health",
+    "models_endpoint": "/v1/models",
+    "chat_endpoint": "/v1/chat/completions",
+    "notes": [
+      "The health endpoint is public even with API-key authentication configured; it indicates model readiness, not validated output quality or an idle generation slot.",
+      "Set --n-gpu-layers 0 for CPU-only generation and --no-mmproj-offload for the vision service.",
+      "Use NetworkPolicy and request validation to enforce egress restrictions. Do not treat --offline alone as a substitute for an egress boundary.",
+      "Bound image data and tokens in the calling service; use local data URIs instead of arbitrary remote image URLs.",
+      "A live --help and benign inference acceptance check remain required on the selected worker."
+    ],
+    "amd64_digest": "sha256:40cc44ed0799371f6e1aba10425f8a6132298baa3fd14fe8008a2e09f2a21af7",
+    "source_commit": "7b923e60af99239b876f33c192b736623ab573cf",
+    "embeddings_endpoint": "/v1/embeddings",
+    "reranking_endpoint": "/v1/rerank"
+  }
+}
