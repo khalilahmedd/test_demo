@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Download the pinned Stage20 package, verify it, then run its guarded forward installer.
+# Download the pinned Stage20 service-account repair and run its guarded forward installer.
 set -Eeuo pipefail
 umask 077
-TASK_SOURCE_COMMIT=682765687d22427a8ab74965e625d44946e7a2e4
-TASK_MANIFEST_SHA256=362e8ad2f87c31e6d7cb09dbeafc66a4c785de8566cd00fe23ee0c00975456ca
-TASK_PACKAGE_DIR=$(mktemp -d "$HOME/kalil-stage20-integrations-v1-package-XXXXXXXX")
+TASK_SOURCE_COMMIT=c64b8f8a146b2fe28ff188e799c63f94006266e9
+TASK_MANIFEST_SHA256=7a8e828dada6ffa80034a925e143f5644f8123e8b77a3ac83da99dd3b1de1cc7
+TASK_PACKAGE_DIR=$(mktemp -d "$HOME/kalil-stage20-sa-compat-v1-package-XXXXXXXX")
 python3 - "$TASK_SOURCE_COMMIT" "$TASK_MANIFEST_SHA256" "$TASK_PACKAGE_DIR" <<'PY'
 import hashlib
 import json
